@@ -163,10 +163,11 @@ El envido puede repetirse una sola vez.
 - **[Adaptación a la app]**: al terminar la mano, la app muestra automáticamente las cartas de envido
   del ganador, aunque se haya ido al mazo. Así no existe "olvidarse de mostrar" (4.6.7).
 - Si esas cartas **no** justifican el número declarado, el ganador pierde los puntos del envido y
-  además los puntos del truco de esa mano, que pasan al rival en la misma cantidad (4.6.6).
+  además los puntos del truco de esa mano: todos pasan al rival en la misma cantidad (4.6.6).
 - Si el **perdedor** declaró un número y al final de la mano sus tres cartas quedaron a la vista (las
   jugó todas o las mostró) y no lo justifican, pierde todos los puntos de la mano, envido y truco
   (4.6.9). Si alguna de sus cartas no se vio, no se puede verificar y no hay sanción.
+- Si mintieron los dos, se aplica solo la sanción del ganador **[Adaptación a la app]**.
 
 ---
 
@@ -216,6 +217,8 @@ El PDF no incluye la flor: remite a la web de ASART (p. 15).
 
 - El orden es fijo: truco, retruco, vale cuatro. No se puede saltear (5.6.1).
 - Se puede cantar en cualquier momento de la mano (5.4.4).
+- **[Adaptación a la app]**: cada jugador canta (truco, envido o flor) solo cuando le toca jugar
+  una carta o cuando tiene que responder un canto. No se puede cantar en el turno del rival.
 - Ante un canto, el rival responde: **quiero**, **no quiero** o **quiero y subo** (5.5.1).
 - Solo puede subir quien tiene **el quiero**, es decir, quien aceptó la última apuesta. Nadie canta
   dos veces seguidas (5.5.2, 5.5.4).
@@ -296,7 +299,7 @@ Cada caso se convierte en un test automático en la Fase 1.
 22. Después de que el pie juega su primera carta, no se puede iniciar el envido.
 23. El mano jugó su primera carta: ya no puede iniciar el envido, pero sí subir uno que le canten.
 24. Con el truco querido, ya no se puede cantar envido.
-25. Al mano le cantan truco antes de jugar: puede cantar envido primero.
+25. El mano canta truco antes de jugar: el pie, que todavía no jugó, puede cantar envido primero.
 26. Cantar truco en respuesta a un envido = envido no querido.
 27. Empate 28 a 28 → gana el mano.
 28. El mano declara 27 y el pie dice "son buenas" → gana el mano (que debe mostrar su 27) y el pie

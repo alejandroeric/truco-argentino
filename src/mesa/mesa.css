@@ -1,0 +1,95 @@
+/* Estilos de prueba de la Fase 1: legibles y usables en celular, sin intención de diseño. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #1f4d36;
+  color: #f4f4f4;
+}
+button {
+  font: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #222;
+  background: #f4f4f4;
+  color: #111;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+button.principal { background: #ffd54a; font-weight: 700; }
+button.mazo { background: #c9c9c9; }
+button.sugerido { outline: 3px solid #ffd54a; font-weight: 700; }
+
+.inicio, .mesa {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+}
+.inicio fieldset { border: 1px solid #8fb39f; border-radius: 6px; margin: 12px 0; }
+.inicio label { display: block; padding: 8px 0; min-height: 44px; }
+.nota { font-size: 0.9rem; color: #cfe3d6; }
+
+.marcador {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  background: #143424;
+  padding: 8px;
+  border-radius: 6px;
+}
+.tanteador { display: flex; flex-direction: column; align-items: center; }
+.tanteador .puntos { font-size: 2rem; font-weight: 700; line-height: 1; }
+.tanteador .chicos, .marcador .info { font-size: 0.8rem; text-align: center; color: #cfe3d6; }
+
+.rival { display: flex; gap: 6px; justify-content: center; align-items: center; min-height: 80px; margin: 10px 0; flex-wrap: wrap; }
+.mostradas { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 0.9rem; }
+
+.rondas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ronda { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #2a6146; border-radius: 6px; padding: 6px 2px; }
+.ronda .titulo, .ronda .resultado { font-size: 0.75rem; min-height: 1em; }
+
+.estado { text-align: center; font-weight: 700; min-height: 1.4em; margin: 12px 0; }
+
+.carta {
+  width: 64px;
+  height: 92px;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  border: 1px solid #333;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.carta.chica { width: 46px; height: 66px; }
+.carta .numero { font-size: 1.6rem; font-weight: 700; }
+.carta.chica .numero { font-size: 1.1rem; }
+.carta .palo { font-size: 0.75rem; }
+.carta.chica .palo { font-size: 0.6rem; }
+.carta.espada { color: #1d3f8a; }
+.carta.basto { color: #1d6b2a; }
+.carta.oro { color: #8a6a00; }
+.carta.copa { color: #a3122b; }
+.carta.dorso { background: repeating-linear-gradient(45deg, #7b1f2b, #7b1f2b 6px, #5c1720 6px, #5c1720 12px); }
+.carta.vacia { width: 46px; height: 66px; background: transparent; border: 1px dashed #8fb39f; }
+
+.mis-cartas { display: flex; gap: 10px; justify-content: center; margin: 12px 0 4px; }
+.carta-boton { padding: 0; background: none; border: none; }
+.carta-boton:not(:disabled) .carta { box-shadow: 0 0 0 3px #ffd54a; }
+
+.cantos { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.declarar .numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+
+.resumen { background: #f4f4f4; color: #111; border-radius: 6px; padding: 8px 12px 12px; margin: 10px 0; }
+.resumen h2 { font-size: 1rem; margin: 4px 0; }
+.resumen ul { padding-left: 18px; margin: 6px 0 10px; }
+.resumen .final { font-weight: 700; font-size: 1.1rem; }
+
+.historial h2 { font-size: 0.9rem; margin: 16px 0 4px; }
+.historial ol { margin: 0; padding-left: 18px; font-size: 0.85rem; color: #cfe3d6; }
+.salir { margin-top: 16px; }
