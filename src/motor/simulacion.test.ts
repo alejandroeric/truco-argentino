@@ -113,6 +113,37 @@ describe('partidas al azar', () => {
     }
   });
 
+  it('misma semilla => mismas cartas en cada mano, aunque los jugadores decidan distinto', () => {
+    // Base de las partidas duplicadas del torneo de la IA.
+    const config: Config = { puntosPorChico: 30, conFlor: false };
+    const semilla = rngDesdeNumero(4242);
+    let a = crearPartido(config, semilla);
+    let b = crearPartido(config, semilla);
+    for (let mano = 0; mano < 5; mano++) {
+      expect(b.manoActual.cartasIniciales).toEqual(a.manoActual.cartasIniciales);
+      // En "a" el mano se va al mazo; en "b" se juega la mano a otra velocidad (canta truco y no le quieren).
+      const ja = quienActua(a)!;
+      let r = aplicarAccion(a, ja, { tipo: 'irseAlMazo' });
+      if (!r.ok) throw new Error(r.error);
+      a = r.partido;
+      const jb = quienActua(b)!;
+      r = aplicarAccion(b, jb, { tipo: 'cantarTruco' });
+      if (!r.ok) throw new Error(r.error);
+      r = aplicarAccion(r.partido, otro(jb), { tipo: 'noQuiero' });
+      if (!r.ok) throw new Error(r.error);
+      b = r.partido;
+      for (const j of [0, 1] as const) {
+        r = aplicarAccion(a, j, { tipo: 'mostrarCartas' }); // mostrar no toca la mezcla
+        if (r.ok) a = r.partido;
+      }
+      const ra = aplicarAccion(a, 0, { tipo: 'repartir' });
+      const rb = aplicarAccion(b, 0, { tipo: 'repartir' });
+      if (!ra.ok || !rb.ok) throw new Error('no se pudo repartir');
+      a = ra.partido;
+      b = rb.partido;
+    }
+  });
+
   it('las cartas repartidas en muchas manos son siempre 6 distintas de la baraja', () => {
     const vistas = new Set<string>();
     const { final } = partidaAlAzar({ puntosPorChico: 30, conFlor: false }, 77, true);

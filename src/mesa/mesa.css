@@ -90,6 +90,8 @@ button.sugerido { outline: 3px solid #ffd54a; font-weight: 700; }
 .resumen ul { padding-left: 18px; margin: 6px 0 10px; }
 .resumen .final { font-weight: 700; font-size: 1.1rem; }
 
+.pensamientos { margin: 6px 0 10px; font-size: 0.9rem; }
+.pensamientos summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .historial h2 { font-size: 0.9rem; margin: 16px 0 4px; }
 .historial ol { margin: 0; padding-left: 18px; font-size: 0.85rem; color: #cfe3d6; }
 .salir { margin-top: 16px; }

@@ -80,6 +80,14 @@ export interface ResumenMano {
   anotados: [number, number];
   /** Si esta mano cerró un chico, quién lo ganó. */
   chicoGanadoPor: Jugador | null;
+  /** Sanción 4.6.9 aplicada porque alguien mostró sus cartas al final y probó que mintió. */
+  sancionAlMostrar: Sancion | null;
+}
+
+/** Lo que se ve y se escucha en la mesa: cada acción de cada jugador, en orden. */
+export interface EventoPublico {
+  jugador: Jugador;
+  accion: Accion;
 }
 
 export interface Mano {
@@ -94,8 +102,12 @@ export interface Mano {
   envido: EstadoEnvido;
   flor: EstadoFlor;
   truco: EstadoTruco;
-  /** Cartas que la app muestra al final (envido o flor ganadora). */
+  /** Cartas que la app muestra al final (envido o flor ganadora, o "mostrar cartas"). */
   mostradas: [Carta[], Carta[]];
+  /** Quién usó "Mostrar cartas" al final de la mano para boquear. */
+  mostroVoluntariamente: [boolean, boolean];
+  /** Historial público de la mano. */
+  historial: EventoPublico[];
   resumen: ResumenMano | null;
 }
 
@@ -122,6 +134,7 @@ export type Accion =
   | { tipo: 'declararEnvido'; puntos: number }
   | { tipo: 'sonBuenas' }
   | { tipo: 'irseAlMazo' }
+  | { tipo: 'mostrarCartas' }
   | { tipo: 'repartir' };
 
 export type Fase =

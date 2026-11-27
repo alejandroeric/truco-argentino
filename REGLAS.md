@@ -169,6 +169,13 @@ El envido puede repetirse una sola vez.
   (4.6.9). Si alguna de sus cartas no se vio, no se puede verificar y no hay sanción.
 - Si mintieron los dos, se aplica solo la sanción del ganador **[Adaptación a la app]**.
 
+### 4.7 Mostrar cartas al final (boquear) **[Decisión de Eric]**
+- Al terminar la mano, cada jugador puede tocar "Mostrar cartas" una vez para dar vuelta su mano.
+- Si quien muestra **perdió el envido** y sus cartas prueban que declaró un número falso, pierde
+  todos sus puntos de esa mano, que pasan al rival (4.6.9).
+- **[Adaptación a la app]**: no se puede mostrar si la mano cerró un chico, para no deshacer un
+  chico ya ganado.
+
 ---
 
 ## 5. Flor (solo si se juega "Con Flor") **[Decisión de Eric]**

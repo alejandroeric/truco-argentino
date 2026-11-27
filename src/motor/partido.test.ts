@@ -501,6 +501,66 @@ describe('irse al mazo (REGLAS 7)', () => {
   });
 });
 
+describe('mostrar cartas y historial (REGLAS 4.7)', () => {
+  const mentiroso: Carta[] = [c(5, 'oro'), c(10, 'oro'), c(1, 'espada')]; // 25
+  const con33: Carta[] = [c(7, 'copa'), c(6, 'copa'), c(4, 'oro')];
+
+  function manoConMentira(): Partido {
+    let p = partida(mentiroso, con33);
+    p = hacer(p, 0, E);
+    p = hacer(p, 1, QUIERO);
+    p = hacer(p, 0, declarar(31)); // miente: tiene 25
+    p = hacer(p, 1, declarar(33));
+    p = hacer(p, 0, TRUCO);
+    return hacer(p, 1, NO_QUIERO); // 0 gana 1 de truco sin mostrar sus cartas
+  }
+
+  it('al terminar la mano sin sanción, cada uno anota lo suyo', () => {
+    const p = manoConMentira();
+    expect(p.manoActual.resumen!.sancion).toBeNull();
+    expect(p.manoActual.resumen!.anotados).toEqual([1, 2]);
+  });
+
+  it('si el perdedor del envido muestra y se prueba que mintió, pierde sus puntos de la mano', () => {
+    let p = manoConMentira();
+    expect(puede(p, 0, { tipo: 'mostrarCartas' })).toBe(true);
+    p = hacer(p, 0, { tipo: 'mostrarCartas' });
+    const r = p.manoActual.resumen!;
+    expect(r.sancionAlMostrar).toEqual({ jugador: 0, motivo: 'perdedorMintio', declarado: 31 });
+    expect(r.anotados).toEqual([0, 3]);
+    expect(p.puntos).toEqual([0, 3]);
+    expect(p.manoActual.mostradas[0]).toEqual(mentiroso);
+    expect(puede(p, 0, { tipo: 'mostrarCartas' })).toBe(false); // una sola vez
+  });
+
+  it('mostrar sin haber mentido no cambia los puntos', () => {
+    let p = manoConMentira();
+    p = hacer(p, 1, { tipo: 'mostrarCartas' });
+    expect(p.manoActual.resumen!.sancionAlMostrar).toBeNull();
+    expect(p.puntos).toEqual([1, 2]);
+  });
+
+  it('no se puede mostrar si la mano cerró un chico', () => {
+    let p = partida(mentiroso, con33, { puntos: [29, 0] });
+    p = hacer(p, 0, TRUCO);
+    p = hacer(p, 1, NO_QUIERO);
+    expect(p.manoActual.resumen!.chicoGanadoPor).toBe(0);
+    expect(puede(p, 1, { tipo: 'mostrarCartas' })).toBe(false);
+  });
+
+  it('el historial público registra cada acción en orden', () => {
+    const p = manoConMentira();
+    expect(p.manoActual.historial.map((e) => `${e.jugador}:${e.accion.tipo}`)).toEqual([
+      '0:cantarEnvido',
+      '1:quiero',
+      '0:declararEnvido',
+      '1:declararEnvido',
+      '0:cantarTruco',
+      '1:noQuiero',
+    ]);
+  });
+});
+
 describe('partido (REGLAS 2)', () => {
   const a: Carta[] = [c(1, 'espada'), c(4, 'copa'), c(5, 'copa')];
   const b: Carta[] = [c(4, 'oro'), c(5, 'oro'), c(6, 'basto')];

@@ -76,6 +76,8 @@ function crearMano(numero: number, repartidor: Jugador, cartas: [Carta[], Carta[
     flor: florInicial(),
     truco: trucoInicial(),
     mostradas: [[], []],
+    mostroVoluntariamente: [false, false],
+    historial: [],
     resumen: null,
   };
 }
@@ -213,11 +215,16 @@ export function quienActua(p: Partido): Jugador | null {
 /** Todas las acciones que el jugador j puede hacer ahora. Es la única fuente de verdad. */
 export function accionesLegales(p: Partido, j: Jugador): Accion[] {
   const f = fase(p);
+  const m = p.manoActual;
   if (f === 'partidoTerminado') return [];
-  if (f === 'manoTerminada') return [{ tipo: 'repartir' }];
+  if (f === 'manoTerminada') {
+    const acciones: Accion[] = [{ tipo: 'repartir' }];
+    // Mostrar para boquear: solo si la mano no cerró un chico (REGLAS 4.7).
+    if (!m.mostroVoluntariamente[j] && m.resumen?.chicoGanadoPor === null) acciones.push({ tipo: 'mostrarCartas' });
+    return acciones;
+  }
   if (quienActua(p) !== j) return [];
 
-  const m = p.manoActual;
   const acciones: Accion[] = [];
   const envidoPrimero = (): void => {
     if (puedeIniciarEnvido(m, j)) {
@@ -309,6 +316,7 @@ function resolverEnvidoNoQuerido(m: Mano): void {
 function ejecutar(p: Partido, j: Jugador, accion: Accion): void {
   const m = p.manoActual;
   const objetivo = p.config.puntosPorChico;
+  if (accion.tipo !== 'repartir') m.historial.push({ jugador: j, accion });
 
   switch (accion.tipo) {
     case 'jugarCarta': {
@@ -442,6 +450,10 @@ function ejecutar(p: Partido, j: Jugador, accion: Accion): void {
       return;
     }
 
+    case 'mostrarCartas':
+      mostrarCartas(p, j);
+      return;
+
     case 'repartir': {
       const cerroChico = m.resumen?.chicoGanadoPor !== null;
       if (cerroChico) p.puntos = [0, 0];
@@ -546,5 +558,38 @@ function terminarMano(p: Partido, motivo: MotivoFin, ganadorTruco: Jugador, punt
     sancion,
     anotados,
     chicoGanadoPor,
+    sancionAlMostrar: null,
   };
+}
+
+/**
+ * "Mostrar cartas" al final de la mano (REGLAS 4.7). Si quien muestra perdió el envido y sus
+ * cartas prueban que declaró un número falso, pierde todos sus puntos de la mano (4.6.9).
+ */
+function mostrarCartas(p: Partido, j: Jugador): void {
+  const m = p.manoActual;
+  const r = m.resumen!;
+  m.mostroVoluntariamente[j] = true;
+  m.mostradas[j] = [...m.cartasIniciales[j]];
+
+  const env = m.envido;
+  const declaracion = env.declaraciones[j];
+  const perdioElEnvido = env.querido && env.estado === 'resuelto' && env.ganador !== null && env.ganador !== j;
+  if (!perdioElEnvido || declaracion?.tipo !== 'puntos' || r.sancion !== null) return;
+  if (valoresMostrables(m.cartasIniciales[j]).has(declaracion.puntos)) return;
+
+  const rival = otro(j);
+  const objetivo = p.config.puntosPorChico;
+  const quitados = r.anotados[j];
+  p.puntos[j] -= quitados;
+  r.anotados[j] = 0;
+  const suma = Math.min(quitados, objetivo - p.puntos[rival]);
+  p.puntos[rival] += suma;
+  r.anotados[rival] += suma;
+  r.sancionAlMostrar = { jugador: j, motivo: 'perdedorMintio', declarado: declaracion.puntos };
+  if (p.puntos[rival] >= objetivo) {
+    r.chicoGanadoPor = rival;
+    p.chicos[rival] += 1;
+    if (p.chicos[rival] >= CHICOS_PARA_GANAR) p.ganador = rival;
+  }
 }

@@ -224,6 +224,9 @@ agresiva en las malas).
   espada como muy probable).
 - Partidos automáticos IA contra IA (miles, solo para medir, no para decidir): Taita le gana a
   Canchero, Canchero a Dominguero y todas a un jugador al azar, con porcentajes mínimos que acordamos.
+  **Decisión de Eric (Fase 2)**: el truco también es suerte en las cartas que te tocan, así que no
+  se exige el 60% entre niveles. Mínimos del torneo (`npm run test:torneo`, 400 partidos):
+  Dominguero 75% contra el azar, Canchero 55% contra Dominguero y Taita 52% contra Canchero.
 - Test de juego limpio: la IA no puede acceder a cartas ocultas.
 - Cada decisión tarda como máximo lo que acordemos (por ejemplo 1,5 segundos en un celular modesto) y
   muestra una pausa breve de "pensando" para no responder en forma instantánea y robótica.
@@ -317,8 +320,24 @@ tan importante como el motor: el juego tiene que ser atrapante y divertido, no s
   - Baraja española: buscar una versión SVG o de alta resolución de **dominio público o con licencia
     libre** y verificar la licencia. No dibujar los 40 naipes a mano en código.
   - Fileteado: usarlo en marcos, dorso de cartas y títulos, no en todos lados.
-  - Caricaturas de los 4 rivales: proponeme opciones (ilustración con IA de imágenes, encargarlas,
-    estilo simple hecho en SVG) con pros y contras antes de hacerlas.
+  - **Imágenes entregadas por Eric** (en la raíz del proyecto, PNG de ~3 MB cada una):
+    - Personajes para que el jugador elija con quién jugar: `boxeador`, `boxeadora`, `cajetilla`,
+      `cientifica`, `estibador`, `maestra`, `realeza`, `tanguero`. Todos son retratos en caricatura
+      con marco fileteado, fondo negro y sol de mayo; `cientifica` es distinta (fondo de laboratorio,
+      átomo en lugar del sol).
+    - `logo principal.png`: para la pantalla de inicio (entrar con un usuario o crear uno nuevo).
+    - `logointerno.png`: logo para el interior de la app.
+    - Antes de usarlas: convertirlas a un formato liviano (WebP en varios tamaños) para que la app
+      cargue rápido en el celular.
+    - **Decisión de Eric**: la cara del rival de la IA sale al azar entre los retratos (sin repetir
+      el que eligió el jugador), así se usan todos. Falta definir cómo se combina con las cuatro
+      personalidades.
+    - **Usuarios (Decisión de Eric, en dos etapas)**: Fase 3, perfil guardado en el celular (nombre,
+      personaje y estadísticas) con la pantalla "Entrar / Nuevo usuario" y el logo principal.
+      Fase 5, cuentas reales con Supabase Auth junto con el online; "Crear cuenta" se lleva el
+      perfil local y sus estadísticas sin perder nada.
+    - La paleta de la app tiene que salir de estas imágenes: negro de fondo, amarillo y rojo del
+      fileteado, celeste y blanco de las cintas.
 - **Ambiente y detalles**: luz cenital y viñeta, cartas con peso (elevación al tocar, sombra), "relojeo"
   de cartas, anotador de fósforos en cuadrados de 5. Cada animación tiene que
   informar algo (de quién es el turno, quién ganó la ronda, cuántos puntos se sumaron) y todo respeta

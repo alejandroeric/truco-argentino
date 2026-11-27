@@ -8,6 +8,7 @@ import type {
   Config,
   Declaracion,
   EstadoTruco,
+  EventoPublico,
   Fase,
   Jugador,
   NivelFlor,
@@ -42,6 +43,8 @@ export interface VistaJugador {
   flor: { estado: string; nivel: NivelFlor; cantor: Jugador | null; ultimoCantor: Jugador | null };
   truco: EstadoTruco;
   mostradas: [Carta[], Carta[]];
+  mostroVoluntariamente: [boolean, boolean];
+  historial: EventoPublico[];
   resumen: ResumenMano | null;
   acciones: Accion[];
 }
@@ -75,6 +78,8 @@ export function vistaDelJugador(p: Partido, yo: Jugador): VistaJugador {
     flor: { estado: m.flor.estado, nivel: m.flor.nivel, cantor: m.flor.cantor, ultimoCantor: m.flor.ultimoCantor },
     truco: copia.truco,
     mostradas: copia.mostradas,
+    mostroVoluntariamente: copia.mostroVoluntariamente,
+    historial: copia.historial,
     resumen: copia.resumen,
     acciones: accionesLegales(p, yo),
   };

@@ -34,6 +34,8 @@ export function etiquetaAccion(p: Partido, accion: Accion): string {
       return 'Son buenas';
     case 'irseAlMazo':
       return 'Me voy al mazo';
+    case 'mostrarCartas':
+      return 'Mostrar cartas';
     case 'repartir':
       return 'Repartir';
   }
@@ -76,6 +78,11 @@ export function lineasDelResumen(r: ResumenMano): string[] {
         ? `ganó el envido diciendo ${r.sancion.declarado} y sus cartas no lo justifican`
         : `dijo ${r.sancion.declarado} de envido y sus cartas mostraron otra cosa`;
     lineas.push(`Sanción: ${quien} ${porque}. Todos sus puntos de la mano pasan al rival.`);
+  }
+  if (r.sancionAlMostrar) {
+    lineas.push(
+      `Sanción al mostrar: ${NOMBRE[r.sancionAlMostrar.jugador]} dijo ${r.sancionAlMostrar.declarado} de envido y las cartas no lo justifican. Pierde sus puntos de la mano.`,
+    );
   }
   lineas.push(`Se anotan: Vos +${r.anotados[0]}, Rival +${r.anotados[1]}`);
   if (r.chicoGanadoPor !== null) lineas.push(`¡${NOMBRE[r.chicoGanadoPor]} ${r.chicoGanadoPor === 0 ? 'ganaste' : 'ganó'} el chico!`);
