@@ -10,3 +10,9 @@ dist/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Muestras de voces para escuchar antes de generar todo (no van al juego)
+muestras-voces/
+
+# Caché del compilador de TypeScript
+*.tsbuildinfo

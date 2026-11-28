@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { REVERSOS, RETRATOS, type IdRetrato, type IdReverso } from '../arte/catalogo';
 import type { Perfil } from '../perfil/almacen';
-import type { AjustesEfectos } from '../perfil/ajustes';
+import type { AjustesEfectos, Canal } from '../perfil/ajustes';
 import { Retrato } from './Retrato';
 import { Reverso } from './Reverso';
 
@@ -9,6 +9,12 @@ const OPCIONES_EFECTOS: { clave: 'sacudir' | 'vibrar' | 'destellos'; texto: stri
   { clave: 'sacudir', texto: 'Sacudir la mesa', detalle: 'En las jugadas grandes: retruco, vale cuatro, falta envido.' },
   { clave: 'vibrar', texto: 'Vibrar el celular', detalle: 'En las mismas jugadas grandes.' },
   { clave: 'destellos', texto: 'Destellos', detalle: 'Un brillo corto al ganar una ronda.' },
+];
+
+const CANALES: { canal: Canal; texto: string }[] = [
+  { canal: 'efectos', texto: 'Efectos (cartas, golpes, fósforos)' },
+  { canal: 'voces', texto: 'Voces de los personajes' },
+  { canal: 'ambiente', texto: 'Murmullo del café' },
 ];
 
 export function Ajustes({
@@ -85,6 +91,40 @@ export function Ajustes({
           ))}
         </div>
         <p className="nota">Si tu celular tiene activado "reducir movimiento", la mesa ya se mueve lo mínimo.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sonido</legend>
+        <div className="opciones">
+          {CANALES.map(({ canal, texto }) => (
+            <label key={canal} className="volumen">
+              <span>
+                {texto} <span className="valor">{Math.round(efectos.volumen[canal] * 100)}%</span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(efectos.volumen[canal] * 100)}
+                onChange={(e) =>
+                  onCambiarEfectos({ ...efectos, volumen: { ...efectos.volumen, [canal]: Number(e.target.value) / 100 } })
+                }
+              />
+            </label>
+          ))}
+          <label className="opcion">
+            <input
+              type="checkbox"
+              checked={efectos.ambiente}
+              onChange={(e) => onCambiarEfectos({ ...efectos, ambiente: e.target.checked })}
+            />
+            <span>
+              Murmullo del café durante la partida
+              <span className="detalle">Gente de fondo, tazas, alguna silla. Viene apagado.</span>
+            </span>
+          </label>
+        </div>
       </fieldset>
 
       <section className="cartel zona-peligro" aria-labelledby="titulo-borrar">

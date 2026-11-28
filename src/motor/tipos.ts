@@ -53,6 +53,9 @@ export interface EstadoTruco {
   /** Quién tiene "el quiero" (puede subir). null si nadie cantó todavía. */
   quieroDe: Jugador | null;
   pendiente: { nivel: 1 | 2 | 3; cantor: Jugador } | null;
+  /** Truco cantado junto con el envido ("envido y truco"): queda en espera hasta que se cierra
+   *  el envido y ahí pasa a estar pendiente (REGLAS 4.8). */
+  enEspera: Jugador | null;
 }
 
 export interface Ronda {
@@ -61,7 +64,7 @@ export interface Ronda {
   resultado: Jugador | 'parda' | null;
 }
 
-export type MotivoFin = 'rondas' | 'noQuieroTruco' | 'mazo';
+export type MotivoFin = 'rondas' | 'noQuieroTruco' | 'mazo' | 'envidoDefineChico';
 
 export interface Sancion {
   jugador: Jugador;
@@ -126,6 +129,8 @@ export type Accion =
   | { tipo: 'jugarCarta'; carta: Carta }
   | { tipo: 'cantarEnvido'; canto: CantoEnvido }
   | { tipo: 'cantarTruco' }
+  /** "Envido y truco" (o real envido / falta envido y truco) de una vez (REGLAS 4.8). */
+  | { tipo: 'cantarEnvidoYTruco'; canto: CantoEnvido }
   | { tipo: 'cantarFlor' }
   | { tipo: 'contraflor' }
   | { tipo: 'contraflorAlResto' }

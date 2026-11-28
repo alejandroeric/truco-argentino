@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:torneo": "vitest run --config vitest.torneo.config.ts",
     "typecheck": "tsc --noEmit",
-    "imagenes": "node scripts/optimizar-imagenes.mjs"
+    "imagenes": "node scripts/optimizar-imagenes.mjs",
+    "voces": "node --env-file-if-exists=.env scripts/generar-voces.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

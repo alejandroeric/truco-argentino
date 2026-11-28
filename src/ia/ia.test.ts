@@ -6,6 +6,7 @@ import {
   c,
   crearMazo,
   crearPartidoConCartas,
+  jerarquia,
   mezclar,
   rngDesdeNumero,
   vistaDelJugador,
@@ -17,6 +18,7 @@ import {
 } from '../motor';
 import { JugadorIA, type ConfigIA } from './decision';
 import { certeza, deducir, probCarta, probEnvido } from './deduccion';
+import { ganadorDeRondas } from './fuerza';
 import { interpretarHistorial } from './historial';
 import { probGanarChico, utilidad } from './marcador';
 import { HABILIDADES, PERSONALIDADES } from './niveles';
@@ -190,6 +192,50 @@ describe('escenarios del prompt', () => {
       for (const dificultad of NIVELES) {
         const accion = ia(dificultad, PERS[s % 4], s).decidir(v);
         expect(aplicarAccion(p, IA, accion).ok).toBe(true);
+      }
+    }
+  });
+});
+
+describe('envido y truco de una vez (REGLAS 4.8)', () => {
+  const manoIA = (puntos: [number, number]) =>
+    escenario([c(5, 'oro'), c(4, 'basto'), c(12, 'oro')], [c(7, 'copa'), c(6, 'copa'), c(1, 'espada')], [], { repartidor: 0, puntos });
+
+  it('lo usa mucho más cuando va perdiendo por mucho', () => {
+    for (const dificultad of ['canchero', 'taita'] as const) {
+      let atras = 0;
+      let parejo = 0;
+      for (const personalidad of PERS) {
+        atras += frecuencia(manoIA([24, 6]), { dificultad, personalidad }, 'cantarEnvidoYTruco', 40);
+        parejo += frecuencia(manoIA([10, 10]), { dificultad, personalidad }, 'cantarEnvidoYTruco', 40);
+      }
+      expect(atras / PERS.length).toBeGreaterThan(0.2);
+      expect(atras).toBeGreaterThan(parejo * 1.5);
+    }
+  });
+
+  it('responde primero el envido y después el truco, siempre con jugadas legales', () => {
+    const EyT: Accion = { tipo: 'cantarEnvidoYTruco', canto: 'envido' };
+    for (const dificultad of NIVELES) {
+      for (const personalidad of PERS) {
+        let p = escenario([c(5, 'oro'), c(4, 'basto'), c(12, 'oro')], [c(7, 'copa'), c(2, 'basto'), c(11, 'espada')], [[0, EyT]]);
+        for (let paso = 0; paso < 6 && !p.manoActual.resumen; paso++) {
+          const v = vistaDelJugador(p, IA);
+          if (v.actua !== IA) {
+            // el jugador 0 declara o responde lo mínimo para seguir
+            const legales = vistaDelJugador(p, 0).acciones;
+            const r = aplicarAccion(p, 0, legales.find((a) => a.tipo === 'declararEnvido' || a.tipo === 'sonBuenas' || a.tipo === 'jugarCarta') ?? legales[0]!);
+            if (!r.ok) throw new Error(r.error);
+            p = r.partido;
+            continue;
+          }
+          const accion = ia(dificultad, personalidad, paso).decidir(v);
+          const r = aplicarAccion(p, IA, accion);
+          expect(r.ok).toBe(true);
+          if (!r.ok) break;
+          p = r.partido;
+        }
+        expect(p.manoActual.envido.estado).not.toBe('pendiente');
       }
     }
   });
@@ -376,5 +422,108 @@ describe('piezas', () => {
       { tipo: 'cantaEnvido', jugador: 1, canto: 'realEnvido', esSubida: true },
       { tipo: 'quiereEnvido', jugador: 0 },
     ]);
+  });
+});
+
+describe('cantos con criterio (no por costumbre)', () => {
+  // La IA es mano en manos al azar, con el tanteador parejo y los dos en las malas.
+  function primerasDecisiones(dificultad: Dificultad, n: number): { envido: number; accion: Accion }[] {
+    const salida: { envido: number; accion: Accion }[] = [];
+    for (let i = 0; i < n; i++) {
+      const [mazo] = mezclar(crearMazo(), rngDesdeNumero(i * 31 + 7));
+      const mias = mazo.slice(0, 3);
+      const p = escenario(mazo.slice(3, 6), mias, [], { repartidor: 0, puntos: [5, 5] });
+      const ia = new JugadorIA({ dificultad, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+      const envido = puntosEnvidoDe(mias);
+      salida.push({ envido, accion: ia.decidir(vistaDelJugador(p, IA)) });
+    }
+    return salida;
+  }
+  const puntosEnvidoDe = (cs: Carta[]): number => {
+    let mejor = Math.max(...cs.map((x) => (x.numero >= 10 ? 0 : x.numero)));
+    for (let a = 0; a < 3; a++)
+      for (let b = a + 1; b < 3; b++)
+        if (cs[a]!.palo === cs[b]!.palo) {
+          const v = (x: Carta): number => (x.numero >= 10 ? 0 : x.numero);
+          mejor = Math.max(mejor, 20 + v(cs[a]!) + v(cs[b]!));
+        }
+    return mejor;
+  };
+  const esFalta = (a: Accion): boolean =>
+    (a.tipo === 'cantarEnvido' || a.tipo === 'cantarEnvidoYTruco') && a.canto === 'faltaEnvido';
+
+  it('no canta falta envido con poco envido, ni en la mayoría de las manos', () => {
+    for (const dif of ['canchero', 'taita'] as Dificultad[]) {
+      const d = primerasDecisiones(dif, 120);
+      const faltas = d.filter((x) => esFalta(x.accion));
+      expect(faltas.length / d.length).toBeLessThan(0.2);
+      expect(faltas.filter((x) => x.envido < 26).length).toBe(0);
+    }
+  });
+
+  it('con cartas flojas muchas veces se calla: no canta en todas las manos', () => {
+    const d = primerasDecisiones('canchero', 120);
+    const callado = d.filter((x) => x.accion.tipo === 'jugarCarta').length / d.length;
+    expect(callado).toBeGreaterThan(0.25);
+  });
+});
+
+describe('uno a uno y tercera parda: gana quien ganó primera', () => {
+  it('la cuenta de la IA coincide con el reglamento, gane primera el mano o el pie', () => {
+    // Resultados desde la IA: 0 la gana la IA, 1 el rival, 2 parda.
+    expect(ganadorDeRondas([0, 1, 2], true)).toBe(0);
+    expect(ganadorDeRondas([0, 1, 2], false)).toBe(0);
+    expect(ganadorDeRondas([1, 0, 2], true)).toBe(1);
+    expect(ganadorDeRondas([1, 0, 2], false)).toBe(1);
+  });
+
+  it('si ganó primera y en tercera se va a empardar, la IA sabe que gana: canta truco y nunca se va al mazo', () => {
+    // Vos (0) sos mano. Primera la gana la IA, segunda vos; en tercera tirás un 3. A la IA le
+    // queda otro 3: empardan y gana ella por haber ganado primera.
+    for (const dif of NIVELES) {
+      let canta = 0;
+      for (let i = 0; i < 20; i++) {
+        const p = escenario([c(4, 'copa'), c(1, 'espada'), c(3, 'copa')], [c(7, 'oro'), c(5, 'basto'), c(3, 'oro')], [
+          [0, { tipo: 'jugarCarta', carta: c(4, 'copa') }],
+          [IA, { tipo: 'jugarCarta', carta: c(7, 'oro') }],
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+          [0, { tipo: 'jugarCarta', carta: c(1, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(3, 'copa') }],
+        ]);
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        const accion = ia.decidir(vistaDelJugador(p, IA));
+        expect(accion.tipo, `${dif}, semilla ${i}`).not.toBe('irseAlMazo');
+        if (accion.tipo === 'cantarTruco') canta++;
+      }
+      expect(canta, dif).toBeGreaterThanOrEqual(15);
+    }
+  });
+});
+
+describe('después de una parda', () => {
+  it('si empieza la segunda, juega su carta más alta: ahí se define la mano (los tres niveles)', () => {
+    for (const dif of NIVELES) {
+      let casos = 0;
+      for (let i = 0; i < 200 && casos < 40; i++) {
+        const [mazo] = mezclar(crearMazo(), rngDesdeNumero(i * 17 + 3));
+        const a = mazo[0]!;
+        const b = mazo.slice(1).find((x) => jerarquia(x) === jerarquia(a));
+        if (!b) continue;
+        const resto = mazo.slice(1).filter((x) => x !== b);
+        const mias = [b, resto[0]!, resto[1]!];
+        if (jerarquia(mias[1]!) === jerarquia(mias[2]!)) continue;
+        // La IA es mano: juega primero, empardan y le toca empezar la segunda.
+        const p = escenario([a, resto[2]!, resto[3]!], mias, [
+          [IA, { tipo: 'jugarCarta', carta: b }],
+          [0, { tipo: 'jugarCarta', carta: a }],
+        ], { repartidor: 0 });
+        const accion = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1)).decidir(vistaDelJugador(p, IA));
+        if (accion.tipo !== 'jugarCarta') continue; // a veces canta truco antes, y está bien
+        casos++;
+        const alta = Math.max(jerarquia(mias[1]!), jerarquia(mias[2]!));
+        expect(jerarquia(accion.carta), `${dif}, caso ${i}`).toBe(alta);
+      }
+      expect(casos).toBeGreaterThan(20);
+    }
   });
 });

@@ -70,7 +70,9 @@ Ejemplos: 7 y 6 de copa + 1 de espada = 33. 12 y 3 de oro + 5 de basto = 23. 4 d
 - Los puntos se anotan **al terminar cada mano** (9.2).
 - Si en una misma mano se suman puntos de envido (o flor) y de truco, se anotan primero los del
   envido o la flor y después los del truco. Si con el envido alguien llega al puntaje del chico,
-  gana el chico aunque el rival haya ganado el truco **[Decisión de Eric]**.
+  gana el chico aunque el rival haya ganado el truco **[Decisión de Eric]**. Por eso, en cuanto el
+  envido o la flor definen el chico, la mano termina ahí y el truco no se juega (salvo que el
+  ganador del envido haya declarado un número que sus cartas no justifican: entonces se sigue).
 - Los puntos se muestran en cuadrados de 5 (cuatro lados y una diagonal), separando malas y buenas (9.1, 9.4).
 
 ---
@@ -176,6 +178,18 @@ El envido puede repetirse una sola vez.
 - **[Adaptación a la app]**: no se puede mostrar si la mano cerró un chico, para no deshacer un
   chico ya ganado.
 
+### 4.8 Envido y truco de una vez **[Decisión de Eric, 2026-11-28]**
+Costumbre de mesa de café que el PDF no trata: se canta "envido y truco" (o "real envido y truco",
+o "falta envido y truco") en un solo canto. Se usa sobre todo cuando se va perdiendo por mucho,
+para llevarse al menos el envido no querido.
+- Se puede cantar en el turno propio cuando se podrían cantar las dos cosas por separado: el
+  período del envido abierto, sin haber jugado la primera carta propia, y el truco sin cantar.
+- **Primero se responde el envido** (quiero, no quiero o subir). Mientras el envido está abierto,
+  el rival no puede cantar truco: ya lo cantó el otro.
+- **Cuando el envido se cierra** (no querido, declarado o anulado por la flor), el truco queda
+  cantado sin que haga falta repetirlo, y el rival lo responde: quiero, no quiero o quiero retruco.
+- Irse al mazo sin responder: el que cantó suma el envido no querido y el truco no querido.
+
 ---
 
 ## 5. Flor (solo si se juega "Con Flor") **[Decisión de Eric]**
@@ -270,6 +284,7 @@ No se le canta truco ni se retruca a un 4 en la ronda que define la mano, porque
 3. **Puntos de "con flor me achico"**: 4 ante la flor, 4 ante la contraflor, 6 ante la contraflor
    al resto.
 4. **Contraflor al resto con los dos en malas**: gana el chico, como la falta envido.
+5. **Envido y truco de una vez**: se resuelve primero el envido y después el truco (4.8).
 
 ---
 
@@ -295,6 +310,7 @@ Cada caso se convierte en un test automático en la Fase 1.
 13. Las tres pardas → gana el mano.
 14. El pie gana primera y la segunda es parda → gana el pie, no se juega tercera.
 15. Uno gana primera, el otro segunda, la tercera es parda → gana quien ganó primera.
+    Vale igual si la primera la ganó el pie: gana el pie, no el mano.
 16. Quien gana una ronda empieza la siguiente.
 
 ### Envido
@@ -349,5 +365,19 @@ Cada caso se convierte en un test automático en la Fase 1.
 53. Primero en llegar a 30 gana el chico; dos chicos ganan el partido.
 54. A 30, al llegar a 16 se entra en buenas.
 55. En la misma mano, el envido se anota antes que el truco: a 30, con 28 a 27, el que tiene 28
-    gana un envido (2) y el rival gana el truco (2) → gana el chico el de 28.
+    gana un envido (2) → gana el chico en ese momento y el truco no se juega.
 56. El reparto se alterna en cada mano y el mano juega primero.
+
+### Envido y truco de una vez (4.8)
+57. "Envido y truco", no quiero al envido y no quiero al truco → 2 puntos al que cantó.
+58. "Envido y truco", envido querido → se declaran los puntos y después se responde el truco.
+59. "Envido y truco" y el rival sube a real envido → el truco espera hasta que se cierre el envido.
+60. "Envido y truco" y el rival canta flor → la flor anula el envido; después se responde el truco.
+61. "Envido y truco" y el rival se va al mazo → 2 puntos al que cantó.
+
+### El envido que define el chico (2.3)
+62. Con 29 y un chico ganado, la falta envido ganada termina el partido sin jugar el truco.
+63. Un envido no querido que hace llegar a 30 también cierra la mano.
+64. "Envido y truco": si el envido define el chico, el truco ni se llega a responder.
+65. Si el ganador del envido declaró un número falso, sus puntos pasan al rival y, si con eso
+    nadie llega a 30, la mano sigue.

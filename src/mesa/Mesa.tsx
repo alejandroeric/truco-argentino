@@ -21,7 +21,7 @@ import {
 } from '../motor';
 import { JugadorIA, type ConfigIA } from '../ia/decision';
 import { NOMBRES_DIFICULTAD } from '../ia/niveles';
-import { retrato, type IdReverso } from '../arte/catalogo';
+import { retrato, type IdRetrato, type IdReverso } from '../arte/catalogo';
 import type { Rival } from '../arte/rival';
 import { Retrato } from '../pantallas/Retrato';
 import { Reverso } from '../pantallas/Reverso';
@@ -30,6 +30,9 @@ import { Naipe } from './Naipe';
 import { mereceRevelacion, nivelDeEvento, type Evento } from './efectos';
 import { Revelacion } from './Revelacion';
 import type { AjustesEfectos } from '../perfil/ajustes';
+import { sonidosDeJugada } from '../sonido/eventos';
+import { sonido } from '../sonido/motor';
+import { dichoDeAccion, Locutor, momentosDe, type Dicho } from '../sonido/locutor';
 import { etiquetaAccion, fraseDeAccion, lineasDelResumen } from './textos';
 
 const YO: Jugador = 0;
@@ -39,6 +42,7 @@ export function Mesa({
   config,
   configIA,
   rival,
+  retratoJugador,
   reverso,
   efectos,
   onTerminar,
@@ -47,6 +51,8 @@ export function Mesa({
   config: Config;
   configIA: ConfigIA;
   rival: Rival;
+  /** Tu personaje: con su voz se oyen tus cantos. */
+  retratoJugador: IdRetrato;
   /** Reverso elegido por el jugador: es el que se ve en las cartas del rival. */
   reverso: IdReverso;
   efectos: AjustesEfectos;
@@ -54,7 +60,13 @@ export function Mesa({
   onTerminar: (gane: boolean) => void;
   onSalir: () => void;
 }) {
-  const [partido, setPartido] = useState<Partido>(() => crearPartido(config, semillaSegura()));
+  const [partido, setPartido] = useState<Partido>(() => {
+    const p = crearPartido(config, semillaSegura());
+    // Solo en desarrollo: ?puntos=29-29 arranca con ese tanteador, para probar el final de un chico.
+    const puntos = import.meta.env.DEV ? new URLSearchParams(location.search).get('puntos')?.match(/^(\d+)-(\d+)$/) : null;
+    if (puntos) p.puntos = [Number(puntos[1]), Number(puntos[2])];
+    return p;
+  });
   const [historial, setHistorial] = useState<string[]>([]);
   const ia = useRef<JugadorIA>(new JugadorIA(configIA, semillaSegura()));
   /** Lo que pensó el rival en esta mano: se muestra recién cuando termina. */
@@ -77,18 +89,61 @@ export function Mesa({
     (el: HTMLElement | null) => el?.querySelector<HTMLButtonElement>('.numero.sugerido, .numero')?.focus(),
     [],
   );
+  /** Voces (Fase 4e): qué dice cada uno, los globos y la fila para que no se pisen. */
+  const locutor = useRef(new Locutor(Math.random));
+  const [globo, setGlobo] = useState<{ quien: Jugador; texto: string; clave: number } | null>(null);
+  const [hablando, setHablando] = useState(false);
+  const colaDeVoces = useRef<Promise<void>>(Promise.resolve());
+  const [eligiendoVerso, setEligiendoVerso] = useState(false);
+  /** Interruptor "Sumar truco" para cantar envido y truco de una vez. */
+  const [conTruco, setConTruco] = useState(false);
+  /** Al abrirse la hoja de versos, el foco va al primer verso. */
+  const enfocarPrimero = useCallback((el: HTMLElement | null) => el?.querySelector<HTMLButtonElement>('.verso')?.focus(), []);
   /** Manos cuya revelación ya se vio. */
   const [revelada, setRevelada] = useState(0);
 
-  function aplicar(j: Jugador, accion: Accion) {
+  const esMujer = (id: IdRetrato): boolean => retrato(id).apodo.startsWith('La ');
+  const retratoDe = (j: Jugador): IdRetrato => (j === YO ? retratoJugador : rival.retrato);
+
+  /** Dice en orden lo que corresponde, con globo para versos y frases. La IA espera a que termine. */
+  function hablar(dichos: (Dicho & { globo: boolean })[]) {
+    colaDeVoces.current = colaDeVoces.current.then(async () => {
+      setHablando(true);
+      for (const d of dichos) {
+        if (d.globo) setGlobo({ quien: d.quien, texto: d.texto, clave: Date.now() + Math.random() });
+        await sonido.reproducir('voces', `voces/${retratoDe(d.quien)}/${d.archivo}`);
+      }
+      setHablando(false);
+    });
+  }
+
+  function aplicar(j: Jugador, accion: Accion, versoElegido?: Dicho) {
     const r = aplicarAccion(partido, j, accion);
     if (!r.ok) return;
+    if (j === YO) {
+      setConTruco(false);
+      setEligiendoVerso(false);
+    }
+    // Voz: el verso (que ya incluye el canto) o el canto solo; después, quizás, una frase del rival.
+    const dichos: (Dicho & { globo: boolean })[] = [];
+    const verso =
+      j === YO ? (versoElegido ?? null) : locutor.current.versoDeLaIA(partido, j, accion, esMujer(retratoJugador), r.partido);
+    if (verso) dichos.push({ ...verso, globo: true });
+    else {
+      const canto = dichoDeAccion(partido, j, accion, etiquetaAccion(partido, accion));
+      if (canto) dichos.push({ ...canto, globo: false });
+    }
+    const momentos = momentosDe(partido, r.partido, j, accion, RIVAL);
+    const frase = momentos.length > 0 ? locutor.current.frase(rival.retrato, momentos, RIVAL) : null;
+    if (frase) dichos.push({ ...frase, globo: true });
+    if (dichos.length > 0) hablar(dichos);
     setHistorial((h) => [fraseDeAccion(partido, j, accion), ...h].slice(0, 10));
     if (!['jugarCarta', 'repartir', 'mostrarCartas'].includes(accion.tipo)) {
       setCartel({ texto: etiquetaAccion(partido, accion), quien: j, clave: Date.now() });
     }
     setPartido(r.partido);
     const evento = nivelDeEvento(partido, r.partido, j, accion);
+    sonido.efectos(sonidosDeJugada(partido, r.partido, j, accion, evento));
     if (evento) sentir(evento);
   }
 
@@ -112,6 +167,24 @@ export function Mesa({
     return () => clearTimeout(t);
   }, [destello]);
 
+  // Al sentarse, el rival saluda.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const saludo = locutor.current.frase(rival.retrato, ['sentarse'], RIVAL);
+      if (saludo) hablar([{ ...saludo, globo: true }]);
+    }, 700);
+    return () => clearTimeout(t);
+    // Solo al montar la mesa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // El globo dura según lo largo del texto (para que se llegue a leer).
+  useEffect(() => {
+    if (!globo) return;
+    const t = setTimeout(() => setGlobo(null), Math.max(2600, globo.texto.length * 70));
+    return () => clearTimeout(t);
+  }, [globo]);
+
   // El cartel del canto se va solo.
   useEffect(() => {
     if (!cartel) return;
@@ -127,7 +200,7 @@ export function Mesa({
 
   // Turno del rival: decide con su propia vista, después de una pausa que varía.
   useEffect(() => {
-    if (quienActua(partido) !== RIVAL) return;
+    if (quienActua(partido) !== RIVAL || hablando) return; // espera a que termine de hablar
     const pausa = 500 + Math.random() * 900;
     const t = setTimeout(() => {
       const accion = ia.current.decidir(vistaDelJugador(partido, RIVAL));
@@ -155,10 +228,38 @@ export function Mesa({
     onTerminar(partido.ganador === YO);
   });
 
+  /** Salir a mitad del partido es abandonarlo: se anota como perdido (decisión de Eric). */
+  function abandonar() {
+    if (partido.ganador === null && !partidoAnotado.current) {
+      partidoAnotado.current = true;
+      onTerminar(false);
+    }
+    onSalir();
+  }
+
   const v = vistaDelJugador(partido, YO);
   const cartasJugables = v.acciones.filter((a): a is Extract<Accion, { tipo: 'jugarCarta' }> => a.tipo === 'jugarCarta');
-  const cantos = v.acciones.filter((a) => a.tipo !== 'jugarCarta' && a.tipo !== 'declararEnvido' && a.tipo !== 'repartir');
-  const declaraciones = v.acciones.filter((a) => a.tipo === 'declararEnvido');
+  // "Envido y truco" (REGLAS 4.8): en vez de tres botones más, un interruptor "Sumar truco"
+  // convierte los botones del envido en "Envido y truco", "Real envido y truco", etc.
+  const hayDoble = v.acciones.some((a) => a.tipo === 'cantarEnvidoYTruco');
+  const doble = conTruco && hayDoble;
+  const cantos = v.acciones.filter((a) => {
+    if (a.tipo === 'jugarCarta' || a.tipo === 'declararEnvido' || a.tipo === 'sonBuenas' || a.tipo === 'repartir') return false;
+    if (a.tipo === 'cantarEnvidoYTruco') return doble;
+    if (doble && (a.tipo === 'cantarEnvido' || a.tipo === 'cantarTruco')) return false;
+    return true;
+  });
+  // Hoja del envido: los números y "Son buenas" juntos (antes "Son buenas" quedaba tapado abajo).
+  const declaraciones = v.acciones.filter((a) => a.tipo === 'declararEnvido' || a.tipo === 'sonBuenas');
+  const declaroElRival = v.envido.declaraciones[RIVAL];
+  const alcanzaMiEnvido = v.acciones.some((a) => a.tipo === 'declararEnvido' && a.puntos === puntosDeEnvido(v.misCartasIniciales));
+  // Versos que podés decir ahora: cada uno hace su canto (el verso termina en el canto).
+  const opcionesVerso =
+    v.actua === YO
+      ? v.acciones.flatMap((a) =>
+          locutor.current.versosDisponibles(partido, YO, a, esMujer(rival.retrato)).map((verso) => ({ accion: a, verso })),
+        )
+      : [];
   const misPuntosEnvido = puntosDeEnvido(v.misCartasIniciales);
 
   const mostrarRevelacion = mereceRevelacion(partido) && revelada !== v.numeroDeMano;
@@ -191,6 +292,7 @@ export function Mesa({
         {Array.from({ length: v.cartasEnManoDelRival }, (_, i) => (
           <Reverso key={i} id={reverso} ancho={46} />
         ))}
+        {v.jugadorMano === RIVAL && <Mazo reverso={reverso} texto={`Mazo: ${apodo} es mano y juega primero`} />}
       </section>
 
       <section className="pano" aria-label="Cartas jugadas">
@@ -210,6 +312,12 @@ export function Mesa({
             </div>
           );
         })}
+        {globo && (
+          <p key={globo.clave} className={`globo ${globo.quien === YO ? 'mio' : 'suyo'}`} role="status">
+            <span className="solo-lector">{globo.quien === YO ? 'Vos decís' : `${apodo} dice`}: </span>
+            {globo.texto}
+          </p>
+        )}
         {cartel && (
           <div key={cartel.clave} className={`cartel-canto ${cartel.quien === YO ? 'mio' : 'suyo'}`} role="status">
             <span className="quien">{cartel.quien === YO ? 'Vos' : apodo}</span>
@@ -223,6 +331,7 @@ export function Mesa({
       </p>
 
       <section className="mi-mano" aria-label="Tus cartas">
+        {v.jugadorMano === YO && <Mazo reverso={reverso} texto="Mazo: sos mano y jugás primero" />}
         {v.misCartas.map((c) => {
           const accion = cartasJugables.find((a) => mismaCarta(a.carta, c));
           const id = idCarta(c);
@@ -249,8 +358,9 @@ export function Mesa({
                 if (info.offset.y < -110 || info.velocity.y < -650) jugar();
               }}
               // Relojeo: mantenerla apretada la levanta y la inclina, como mirándola de canto.
-              whileTap={reducir ? undefined : { y: -14, rotateX: 16, scale: 1.04 }}
-              whileHover={reducir || !accion ? undefined : { y: -8 }}
+              // Zoom para confirmar qué carta es: con el mouse encima o manteniendo el dedo.
+              whileTap={reducir ? { scale: 1.3, zIndex: 5 } : { y: -14, rotateX: 16, scale: 1.3, zIndex: 5 }}
+              whileHover={{ scale: 1.3, y: reducir ? 0 : -10, zIndex: 5 }}
               animate={{ y: elegida === id ? -18 : 0 }}
               style={{ transformPerspective: 700, touchAction: 'none' }}
               onClick={() => {
@@ -267,6 +377,16 @@ export function Mesa({
 
       {cantos.length > 0 && v.fase !== 'manoTerminada' && v.fase !== 'partidoTerminado' && (
         <section className="acciones" aria-label="Cantos">
+          {opcionesVerso.length > 0 && (
+            <button className="boton decir-verso" onClick={() => setEligiendoVerso(true)}>
+              Decir un verso
+            </button>
+          )}
+          {hayDoble && (
+            <button className="boton sumar-truco" aria-pressed={conTruco} onClick={() => setConTruco((x) => !x)}>
+              {conTruco ? '✓ Con truco' : 'Sumar truco'}
+            </button>
+          )}
           {cantos.map((a, i) => (
             <button
               key={i}
@@ -291,8 +411,8 @@ export function Mesa({
         </details>
         {saliendo ? (
           <span className="confirmar-salida">
-            ¿Dejar el partido?
-            <button className="enlace" onClick={onSalir}>
+            ¿Dejar el partido? Cuenta como perdido.
+            <button className="enlace" onClick={abandonar}>
               Sí, salir
             </button>
             <button className="enlace" onClick={() => setSaliendo(false)}>
@@ -309,20 +429,70 @@ export function Mesa({
       {declaraciones.length > 0 && (
         <section className="hoja" aria-label="Declarar envido" ref={enfocarEnvido}>
           <h2>Tu envido</h2>
+          <div className="cartas-envido" aria-hidden="true">
+            {v.misCartasIniciales.map((c) => (
+              <Naipe key={idCarta(c)} carta={c} ancho={56} decorativo />
+            ))}
+          </div>
           <p>
-            Tenés <strong>{misPuntosEnvido}</strong>. Elegí qué decir:
+            Tenés <strong>{misPuntosEnvido}</strong>.
+            {declaroElRival && (
+              <>
+                {' '}
+                {apodo} dijo{' '}
+                <strong>{declaroElRival.tipo === 'puntos' ? declaroElRival.puntos : 'son buenas'}</strong>
+                {declaroElRival.tipo === 'puntos' && !alcanzaMiEnvido ? ': no le ganás, decí "Son buenas".' : '.'}
+              </>
+            )}{' '}
+            Elegí qué decir:
           </p>
           <div className="numeros">
-            {declaraciones.map((a) => (
+            {declaraciones.map((a) => {
+              const sugerido =
+                a.tipo === 'declararEnvido' ? a.puntos === misPuntosEnvido : !alcanzaMiEnvido;
+              return (
+                <button
+                  key={a.tipo === 'declararEnvido' ? a.puntos : 'sonBuenas'}
+                  className={`numero ${a.tipo === 'sonBuenas' ? 'son-buenas' : ''} ${sugerido ? 'sugerido' : ''}`}
+                  onClick={() => aplicar(YO, a)}
+                >
+                  {etiquetaAccion(partido, a)}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {eligiendoVerso && opcionesVerso.length > 0 && (
+        <section
+          className="hoja"
+          aria-label="Decir un verso"
+          ref={enfocarPrimero}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setEligiendoVerso(false);
+          }}
+        >
+          <h2>Decir un verso</h2>
+          <p className="nota">El verso termina en el canto: decirlo es cantar.</p>
+          <div className="versos">
+            {opcionesVerso.map(({ accion, verso }) => (
               <button
-                key={a.tipo === 'declararEnvido' ? a.puntos : 0}
-                className={`numero ${a.tipo === 'declararEnvido' && a.puntos === misPuntosEnvido ? 'sugerido' : ''}`}
-                onClick={() => aplicar(YO, a)}
+                key={verso.id}
+                className="verso"
+                onClick={() => {
+                  locutor.current.marcarVerso(verso.id);
+                  aplicar(YO, accion, { quien: YO, archivo: verso.archivo, texto: verso.texto });
+                }}
               >
-                {etiquetaAccion(partido, a)}
+                <span className="canto">{etiquetaAccion(partido, accion)}</span>
+                <span className="texto">{verso.texto}</span>
               </button>
             ))}
           </div>
+          <button className="boton" onClick={() => setEligiendoVerso(false)}>
+            Mejor no
+          </button>
         </section>
       )}
 
@@ -338,10 +508,25 @@ export function Mesa({
           onMostrar={() => aplicar(YO, { tipo: 'mostrarCartas' })}
           onRepartir={repartir}
           onSalir={onSalir}
+          onAbandonar={abandonar}
           apodo={apodo}
         />
       ) : null}
     </main>
+  );
+}
+
+/** El mazo junto a quien es mano, para ver de un vistazo quién juega primero. */
+function Mazo({ reverso, texto }: { reverso: IdReverso; texto: string }) {
+  return (
+    <div className="mazo-mano" role="img" aria-label={texto}>
+      <div className="pila">
+        {[0, 1, 2].map((i) => (
+          <Reverso key={i} id={reverso} ancho={30} />
+        ))}
+      </div>
+      <span aria-hidden="true">Mano</span>
+    </div>
   );
 }
 
@@ -352,7 +537,10 @@ function Hueco({ carta, gana, destello, reducir }: { carta: Carta | null; gana: 
       className={`hueco ${gana ? 'gana' : ''} ${destello ? 'destello' : ''}`}
       initial={reducir ? false : { y: 28, opacity: 0, scale: 0.92 }}
       animate={{ y: 0, opacity: 1, scale: destello ? [1, 1.12, 1] : 1 }}
-      transition={{ type: 'spring', duration: 0.4, bounce: 0.2 }}
+      transition={{ type: 'spring', duration: reducir ? 0 : 0.4, bounce: 0.2 }}
+      // Zoom para ver bien la carta: mouse encima o dedo apoyado.
+      whileHover={{ scale: 1.9, zIndex: 8 }}
+      whileTap={{ scale: 1.9, zIndex: 8 }}
     >
       <Naipe carta={carta} ancho={62} />
     </motion.div>
@@ -368,6 +556,7 @@ function Resumen({
   onMostrar,
   onRepartir,
   onSalir,
+  onAbandonar,
   apodo,
 }: {
   v: VistaJugador;
@@ -376,15 +565,34 @@ function Resumen({
   onMostrar: () => void;
   onRepartir: () => void;
   onSalir: () => void;
+  onAbandonar: () => void;
   apodo: string;
 }) {
   // Al abrirse, el foco va a la hoja para que teclado y lector de pantalla se enteren.
   const enfocar = useCallback((el: HTMLElement | null) => el?.focus(), []);
   if (!v.resumen) return null;
   const terminoPartido = v.fase === 'partidoTerminado';
+  // Se cerró un chico pero el partido sigue (al mejor de tres): se dice claro y se puede dejar.
+  const terminoChico = !terminoPartido && v.resumen.chicoGanadoPor !== null;
+  const numeroChico = v.chicos[0] + v.chicos[1] + 1;
+  const titulo = terminoPartido
+    ? v.ganadorPartido === YO
+      ? '¡Ganaste el partido!'
+      : `Ganó ${apodo}`
+    : terminoChico
+      ? v.resumen.chicoGanadoPor === YO
+        ? '¡Ganaste el chico!'
+        : `${apodo} ganó el chico`
+      : 'Resumen de la mano';
   return (
     <section className="hoja resumen" aria-label="Resumen de la mano" tabIndex={-1} ref={enfocar}>
-      <h2>{terminoPartido ? (v.ganadorPartido === YO ? '¡Ganaste el partido!' : `Ganó ${apodo}`) : 'Resumen de la mano'}</h2>
+      <h2>{titulo}</h2>
+      {terminoChico && (
+        <p className="aviso-chico">
+          Chicos: Vos {v.chicos[YO]}, {apodo} {v.chicos[RIVAL]}. El partido es al mejor de tres: lo gana el primero
+          que se lleva dos chicos.
+        </p>
+      )}
       <ul>
         {lineasDelResumen(v.resumen, apodo).map((l, i) => (
           <li key={i}>{l}</li>
@@ -414,7 +622,7 @@ function Resumen({
       )}
       <div className="botones-hoja">
         <button className="boton principal" onClick={terminoPartido ? onSalir : onRepartir}>
-          {terminoPartido ? 'Volver al menú' : 'Repartir'}
+          {terminoPartido ? 'Volver al menú' : terminoChico ? `Jugar el ${numeroChico === 2 ? 'segundo' : 'tercer'} chico` : 'Repartir'}
         </button>
         {puedeMostrar && (
           <button className="boton" onClick={onMostrar}>
@@ -422,6 +630,14 @@ function Resumen({
           </button>
         )}
       </div>
+      {terminoChico && (
+        <p className="dejar-partido">
+          <button className="enlace" onClick={onAbandonar}>
+            Dejar el partido acá
+          </button>{' '}
+          (cuenta como perdido)
+        </p>
+      )}
     </section>
   );
 }

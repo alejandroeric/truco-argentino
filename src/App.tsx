@@ -1,5 +1,5 @@
 // Raíz de la app: maneja los jugadores guardados en el celular y qué pantalla se ve.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { IdRetrato, IdReverso } from './arte/catalogo';
 import { elegirRival, type Rival } from './arte/rival';
 import type { Dificultad } from './ia/tipos';
@@ -23,6 +23,7 @@ import {
   type Datos,
 } from './perfil/almacen';
 import { cargarAjustes, guardarAjustes, type AjustesEfectos } from './perfil/ajustes';
+import { escucharDesbloqueo, sonido } from './sonido/motor';
 
 type Pantalla =
   | { tipo: 'inicio' }
@@ -41,6 +42,11 @@ export function App() {
   const [efectos, setEfectos] = useState<AjustesEfectos>(() => cargarAjustes(almacenamientoNavegador));
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: inicial.datos.perfiles.length > 0 ? 'inicio' : 'nuevo' });
   const perfil = datos.perfiles.find((p) => p.id === datos.ultimoPerfil) ?? null;
+
+  // Sonido: se desbloquea con el primer toque; el murmullo del café suena solo en la mesa.
+  useEffect(() => escucharDesbloqueo(), []);
+  useEffect(() => sonido.configurar(efectos), [efectos]);
+  useEffect(() => sonido.ambiente(efectos.ambiente && pantalla.tipo === 'mesa'), [efectos.ambiente, pantalla.tipo]);
 
   /** Guarda en el celular; si no se puede, avisa pero la app sigue andando. */
   function actualizar(nuevos: Datos) {
@@ -109,6 +115,7 @@ export function App() {
           config={pantalla.config}
           configIA={{ dificultad: pantalla.dificultad, personalidad: pantalla.rival.personalidad }}
           rival={pantalla.rival}
+          retratoJugador={perfil.retrato}
           reverso={perfil.reverso}
           efectos={efectos}
           onTerminar={(gane) => actualizar(registrarResultado(datos, perfil.id, pantalla.dificultad, gane))}

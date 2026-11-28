@@ -60,7 +60,7 @@ function florInicial(): EstadoFlor {
 }
 
 function trucoInicial(): EstadoTruco {
-  return { nivel: 0, quieroDe: null, pendiente: null };
+  return { nivel: 0, quieroDe: null, pendiente: null, enEspera: null };
 }
 
 function crearMano(numero: number, repartidor: Jugador, cartas: [Carta[], Carta[]]): Mano {
@@ -179,7 +179,7 @@ function puedeCantarFlor(p: Partido, j: Jugador): boolean {
 
 function puedeCantarTruco(m: Mano, j: Jugador): boolean {
   const t = m.truco;
-  return t.pendiente === null && t.nivel < 3 && (t.nivel === 0 || t.quieroDe === j);
+  return t.pendiente === null && t.enEspera === null && t.nivel < 3 && (t.nivel === 0 || t.quieroDe === j);
 }
 
 export function fase(p: Partido): Fase {
@@ -238,6 +238,10 @@ export function accionesLegales(p: Partido, j: Jugador): Accion[] {
       envidoPrimero();
       if (puedeCantarFlor(p, j)) acciones.push({ tipo: 'cantarFlor' });
       if (puedeCantarTruco(m, j)) acciones.push({ tipo: 'cantarTruco' });
+      // "Envido y truco" de una vez (REGLAS 4.8).
+      if (puedeIniciarEnvido(m, j) && puedeCantarTruco(m, j)) {
+        for (const canto of siguientesCantosEnvido([])) acciones.push({ tipo: 'cantarEnvidoYTruco', canto });
+      }
       acciones.push({ tipo: 'irseAlMazo' });
       break;
 
@@ -288,6 +292,7 @@ export function mismaAccion(a: Accion, b: Accion): boolean {
   if (a.tipo !== b.tipo) return false;
   if (a.tipo === 'jugarCarta' && b.tipo === 'jugarCarta') return mismaCarta(a.carta, b.carta);
   if (a.tipo === 'cantarEnvido' && b.tipo === 'cantarEnvido') return a.canto === b.canto;
+  if (a.tipo === 'cantarEnvidoYTruco' && b.tipo === 'cantarEnvidoYTruco') return a.canto === b.canto;
   if (a.tipo === 'declararEnvido' && b.tipo === 'declararEnvido') return a.puntos === b.puntos;
   return true;
 }
@@ -314,6 +319,45 @@ function resolverEnvidoNoQuerido(m: Mano): void {
 }
 
 function ejecutar(p: Partido, j: Jugador, accion: Accion): void {
+  ejecutarAccion(p, j, accion);
+  cerrarSiElEnvidoDefineElChico(p);
+  activarTrucoEnEspera(p.manoActual);
+}
+
+/**
+ * Si con el envido o la flor ya resueltos alguien llega al puntaje del chico, la mano termina ahí:
+ * el envido se anota antes que el truco y define el chico igual (REGLAS 2.3), así que no tiene
+ * sentido seguir jugando el truco.
+ */
+function cerrarSiElEnvidoDefineElChico(p: Partido): void {
+  const m = p.manoActual;
+  if (m.resumen || p.ganador !== null) return;
+  const parte: [number, number] = [0, 0];
+  if (m.envido.estado === 'resuelto' && m.envido.ganador !== null) parte[m.envido.ganador] += m.envido.puntos;
+  if (m.flor.estado === 'resuelta' && m.flor.ganador !== null) parte[m.flor.ganador] += m.flor.puntos;
+  const sancion = detectarSancion(m);
+  if (sancion) {
+    parte[otro(sancion.jugador)] += parte[sancion.jugador];
+    parte[sancion.jugador] = 0;
+  }
+  const objetivo = p.config.puntosPorChico;
+  const llega = JUGADORES.find((k) => p.puntos[k] + parte[k] >= objetivo);
+  if (llega === undefined) return;
+  m.truco.pendiente = null;
+  m.truco.enEspera = null;
+  terminarMano(p, 'envidoDefineChico', llega, 0);
+}
+
+/** El truco cantado junto con el envido pasa a estar pendiente cuando el envido se cierra (4.8). */
+function activarTrucoEnEspera(m: Mano): void {
+  const cantor = m.truco.enEspera;
+  if (cantor === null || m.resumen) return;
+  if (m.envido.estado === 'pendiente' || m.envido.estado === 'declarando') return;
+  m.truco.pendiente = { nivel: 1, cantor };
+  m.truco.enEspera = null;
+}
+
+function ejecutarAccion(p: Partido, j: Jugador, accion: Accion): void {
   const m = p.manoActual;
   const objetivo = p.config.puntosPorChico;
   if (accion.tipo !== 'repartir') m.historial.push({ jugador: j, accion });
@@ -349,6 +393,13 @@ function ejecutar(p: Partido, j: Jugador, accion: Accion): void {
         m.envido.cantos.push(accion.canto);
       }
       m.envido.ultimoCantor = j;
+      return;
+
+    case 'cantarEnvidoYTruco':
+      m.envido.cantos = [accion.canto];
+      m.envido.estado = 'pendiente';
+      m.envido.ultimoCantor = j;
+      m.truco.enEspera = j;
       return;
 
     case 'cantarTruco':

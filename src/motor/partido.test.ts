@@ -110,6 +110,19 @@ describe('rondas y pardas (REGLAS 3)', () => {
     expect(p.manoActual.resumen!.ganadorTruco).toBe(0);
   });
 
+  it('caso 15 (bis): si primera la ganó el pie, la tercera parda la gana el pie (no el mano)', () => {
+    // 0 es mano. Primera: el pie (1) gana. Segunda: gana el mano. Tercera: parda.
+    let p = partida([c(4, 'copa'), c(1, 'espada'), c(3, 'espada')], [c(7, 'oro'), c(5, 'basto'), c(3, 'oro')]);
+    p = jugar(p, 0, c(4, 'copa'));
+    p = jugar(p, 1, c(7, 'oro'));
+    p = jugar(p, 1, c(5, 'basto'));
+    p = jugar(p, 0, c(1, 'espada'));
+    p = jugar(p, 0, c(3, 'espada'));
+    p = jugar(p, 1, c(3, 'oro'));
+    expect(p.manoActual.rondas.map((r) => r.resultado)).toEqual([1, 0, 'parda']);
+    expect(p.manoActual.resumen!.ganadorTruco).toBe(1);
+  });
+
   it('no se puede jugar fuera de turno ni una carta que no se tiene', () => {
     const p = partida([c(1, 'espada'), c(4, 'copa'), c(3, 'espada')], [c(5, 'oro'), c(1, 'basto'), c(3, 'oro')]);
     expect(aplicarAccion(p, 1, { tipo: 'jugarCarta', carta: c(5, 'oro') }).ok).toBe(false);
@@ -309,7 +322,7 @@ describe('falta envido (REGLAS 4.4)', () => {
   it('caso 32: a 30, los dos en malas, la falta querida gana el chico', () => {
     let p = faltaQuerida([10, 12]);
     expect(p.manoActual.envido.puntos).toBe(20);
-    p = hacer(p, 0, MAZO); // el truco va al rival, pero el chico ya se definió por el envido
+    // El chico ya se definió por el envido: la mano termina sin jugar el truco.
     expect(p.manoActual.resumen!.chicoGanadoPor).toBe(0);
     expect(p.chicos).toEqual([1, 0]);
   });
@@ -597,7 +610,7 @@ describe('partido (REGLAS 2)', () => {
     expect(estaEnMalas(16)).toBe(false);
   });
 
-  it('caso 55: el envido se anota antes que el truco y define el chico', () => {
+  it('caso 55: el envido se anota antes que el truco y define el chico: la mano termina ahí', () => {
     let p = partida([c(7, 'copa'), c(6, 'copa'), c(4, 'espada')], [c(1, 'espada'), c(1, 'basto'), c(4, 'oro')], {
       puntos: [28, 27],
     });
@@ -605,17 +618,62 @@ describe('partido (REGLAS 2)', () => {
     p = hacer(p, 1, QUIERO);
     p = hacer(p, 0, declarar(33));
     p = hacer(p, 1, SON_BUENAS);
-    p = hacer(p, 0, TRUCO);
-    p = hacer(p, 1, QUIERO);
-    p = jugar(p, 0, c(4, 'espada'));
-    p = jugar(p, 1, c(1, 'espada'));
-    p = jugar(p, 1, c(1, 'basto'));
-    p = jugar(p, 0, c(6, 'copa'));
     const r = p.manoActual.resumen!;
-    expect(r.ganadorTruco).toBe(1);
+    expect(r.motivo).toBe('envidoDefineChico');
     expect(r.chicoGanadoPor).toBe(0);
     expect(r.anotados).toEqual([2, 0]);
     expect(p.puntos).toEqual([30, 27]);
+    expect(puede(p, 1, TRUCO)).toBe(false);
+    expect(p.manoActual.mostradas[0]).not.toBeNull();
+  });
+
+  it('caso 62: con 29, la falta envido ganada termina el partido sin jugar el truco', () => {
+    let p = partida([c(7, 'copa'), c(6, 'copa'), c(4, 'espada')], [c(1, 'espada'), c(1, 'basto'), c(4, 'oro')], {
+      puntos: [29, 20],
+      chicos: [1, 0],
+    });
+    p = hacer(p, 0, F);
+    p = hacer(p, 1, QUIERO);
+    p = hacer(p, 0, declarar(33));
+    p = hacer(p, 1, SON_BUENAS);
+    expect(p.ganador).toBe(0);
+    expect(fase(p)).toBe('partidoTerminado');
+    expect(accionesLegales(p, 1)).toEqual([]);
+  });
+
+  it('caso 63: el envido no querido que llega al chico también cierra la mano', () => {
+    let p = partida(a, b, { puntos: [3, 29] });
+    p = hacer(p, 0, TRUCO);
+    p = hacer(p, 1, E); // el envido va primero
+    p = hacer(p, 0, NO_QUIERO);
+    const r = p.manoActual.resumen!;
+    expect(r.chicoGanadoPor).toBe(1);
+    expect(r.anotados).toEqual([0, 1]);
+    expect(p.manoActual.truco.pendiente).toBeNull();
+  });
+
+  it('caso 64: envido y truco juntos: si el envido define el chico, el truco ni se canta', () => {
+    let p = partida([c(7, 'copa'), c(6, 'copa'), c(4, 'espada')], [c(1, 'espada'), c(1, 'basto'), c(4, 'oro')], {
+      puntos: [28, 10],
+    });
+    p = hacer(p, 0, { tipo: 'cantarEnvidoYTruco', canto: 'envido' });
+    p = hacer(p, 1, QUIERO);
+    p = hacer(p, 0, declarar(33));
+    p = hacer(p, 1, SON_BUENAS);
+    expect(p.manoActual.resumen!.chicoGanadoPor).toBe(0);
+    expect(p.manoActual.truco.pendiente).toBeNull();
+  });
+
+  it('caso 65: si el que gana el envido mintió, no se cierra: sus puntos van al rival y se sigue', () => {
+    let p = partida([c(4, 'copa'), c(5, 'oro'), c(6, 'espada')], [c(1, 'espada'), c(1, 'basto'), c(4, 'oro')], {
+      puntos: [28, 10],
+    });
+    p = hacer(p, 0, E);
+    p = hacer(p, 1, QUIERO);
+    p = hacer(p, 0, declarar(33)); // tiene 6: miente
+    p = hacer(p, 1, SON_BUENAS);
+    expect(p.manoActual.resumen).toBeNull();
+    expect(puede(p, 0, TRUCO)).toBe(true);
   });
 
   it('caso 56: el reparto se alterna en cada mano y el mano juega primero', () => {
@@ -631,5 +689,69 @@ describe('partido (REGLAS 2)', () => {
       p = hacer(p, 0, { tipo: 'repartir' });
       expect(p.repartidor).toBe(otro(repartidor));
     }
+  });
+});
+
+describe('envido y truco de una vez (REGLAS 4.8)', () => {
+  const EyT = (canto: 'envido' | 'realEnvido' | 'faltaEnvido' = 'envido'): Accion => ({ tipo: 'cantarEnvidoYTruco', canto });
+  const base = (extra: Parameters<typeof partida>[2] = {}) =>
+    partida([c(7, 'oro'), c(6, 'oro'), c(1, 'espada')], [c(4, 'copa'), c(5, 'basto'), c(12, 'espada')], extra);
+
+  it('se puede cantar al empezar, pero no después de jugar la primera carta ni con el truco cantado', () => {
+    const p = base();
+    expect(puede(p, 0, EyT())).toBe(true);
+    expect(puede(p, 0, EyT('faltaEnvido'))).toBe(true);
+    expect(puede(jugar(p, 0, c(1, 'espada')), 1, EyT())).toBe(true); // el pie todavía no jugó
+    const conTruco = hacer(p, 0, TRUCO);
+    expect(puede(conTruco, 1, EyT())).toBe(false);
+  });
+
+  it('primero se responde el envido; no querido, el truco queda cantado y se responde después', () => {
+    let p = hacer(base(), 0, EyT());
+    expect(fase(p)).toBe('respondiendoEnvido');
+    expect(puede(p, 1, TRUCO)).toBe(false); // el truco ya lo cantó el otro
+    p = hacer(p, 1, NO_QUIERO);
+    expect(p.manoActual.envido.ganador).toBe(0);
+    expect(p.manoActual.envido.puntos).toBe(1);
+    expect(fase(p)).toBe('respondiendoTruco');
+    expect(quienActua(p)).toBe(1);
+    p = hacer(p, 1, NO_QUIERO);
+    expect(p.manoActual.resumen?.anotados).toEqual([2, 0]); // 1 de envido + 1 de truco
+  });
+
+  it('envido querido: se declaran los puntos y recién ahí queda el truco para responder', () => {
+    let p = hacer(base(), 0, EyT());
+    p = hacer(p, 1, QUIERO);
+    expect(fase(p)).toBe('declarandoEnvido');
+    p = hacer(p, 0, { tipo: 'declararEnvido', puntos: 33 });
+    p = hacer(p, 1, { tipo: 'sonBuenas' });
+    expect(fase(p)).toBe('respondiendoTruco');
+    p = hacer(p, 1, QUIERO);
+    expect(p.manoActual.truco.nivel).toBe(1);
+    expect(p.manoActual.truco.quieroDe).toBe(1);
+  });
+
+  it('si suben el envido, el truco espera hasta que se cierre la subida', () => {
+    let p = hacer(base(), 0, EyT());
+    p = hacer(p, 1, R);
+    expect(fase(p)).toBe('respondiendoEnvido');
+    p = hacer(p, 0, NO_QUIERO);
+    expect(p.manoActual.envido.ganador).toBe(1);
+    expect(p.manoActual.truco.pendiente).toEqual({ nivel: 1, cantor: 0 });
+  });
+
+  it('la flor anula el envido y después se responde el truco', () => {
+    let p = partida([c(7, 'oro'), c(6, 'oro'), c(1, 'espada')], [c(1, 'copa'), c(2, 'copa'), c(3, 'copa')], { config: { conFlor: true } });
+    p = hacer(p, 0, EyT());
+    p = hacer(p, 1, { tipo: 'cantarFlor' });
+    expect(p.manoActual.flor.puntos).toBe(3);
+    expect(fase(p)).toBe('respondiendoTruco');
+    expect(quienActua(p)).toBe(1);
+  });
+
+  it('irse al mazo sin responder: el que cantó suma el envido no querido y el truco', () => {
+    let p = hacer(base(), 0, EyT());
+    p = hacer(p, 1, { tipo: 'irseAlMazo' });
+    expect(p.manoActual.resumen?.anotados).toEqual([2, 0]);
   });
 });

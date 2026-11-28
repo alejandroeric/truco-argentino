@@ -309,3 +309,23 @@ legend {
 [tabindex='-1']:focus {
   outline: none;
 }
+
+/* Volúmenes de sonido (Fase 4) */
+.volumen {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 2px solid #4a443c;
+  border-radius: var(--radio);
+  font-weight: 400;
+}
+.volumen .valor {
+  color: var(--hueso-tenue);
+  font-variant-numeric: tabular-nums;
+}
+.volumen input[type='range'] {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--amarillo);
+}

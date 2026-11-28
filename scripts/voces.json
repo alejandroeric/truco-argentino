@@ -1,0 +1,10 @@
+{
+  "tanguero": { "voiceId": "", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3 },
+  "realeza": { "voiceId": "", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.45 },
+  "boxeador": { "voiceId": "", "estabilidad": 0.5, "parecido": 0.8, "estilo": 0.25 },
+  "boxeadora": { "voiceId": "", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3 },
+  "cajetilla": { "voiceId": "", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.45 },
+  "maestra": { "voiceId": "", "estabilidad": 0.55, "parecido": 0.8, "estilo": 0.25 },
+  "estibador": { "voiceId": "", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3 },
+  "cientifica": { "voiceId": "", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.4 }
+}

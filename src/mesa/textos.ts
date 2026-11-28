@@ -15,6 +15,8 @@ export function etiquetaAccion(p: Partido, accion: Accion): string {
       return nombreCarta(accion.carta);
     case 'cantarEnvido':
       return CANTOS_ENVIDO[accion.canto];
+    case 'cantarEnvidoYTruco':
+      return `${CANTOS_ENVIDO[accion.canto]} y truco`;
     case 'cantarTruco':
       if (m.truco.pendiente) return `Quiero ${NIVELES_TRUCO[m.truco.pendiente.nivel]!.toLowerCase()}`;
       return NIVELES_TRUCO[m.truco.nivel]!;
@@ -57,6 +59,8 @@ function motivoDelTruco(r: ResumenMano): string {
       return perdedor === 0 ? 'no quisiste el truco' : 'no quiso el truco';
     case 'mazo':
       return perdedor === 0 ? 'te fuiste al mazo' : 'se fue al mazo';
+    case 'envidoDefineChico':
+      return 'no se jugó';
   }
 }
 
@@ -71,7 +75,8 @@ export function lineasDelResumen(r: ResumenMano, nombreRival = 'Rival'): string[
     const modo = r.envido.porMazo ? 'por irse al mazo' : r.envido.querido ? 'querido' : 'no querido';
     lineas.push(`Envido ${modo}: ${NOMBRE[r.envido.ganador]} +${r.envido.puntos}`);
   }
-  lineas.push(`Truco: ${NOMBRE[r.ganadorTruco]} +${r.puntosTruco} (${motivoDelTruco(r)})`);
+  if (r.motivo === 'envidoDefineChico') lineas.push('El envido definió el chico: el truco no se jugó.');
+  else lineas.push(`Truco: ${NOMBRE[r.ganadorTruco]} +${r.puntosTruco} (${motivoDelTruco(r)})`);
   if (r.sancion) {
     const quien = NOMBRE[r.sancion.jugador];
     const porque =

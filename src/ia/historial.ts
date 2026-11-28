@@ -30,6 +30,14 @@ export function interpretarHistorial(historial: readonly EventoPublico[]): Hecho
         hechos.push({ tipo: 'cantaEnvido', jugador, canto: accion.canto, esSubida: envidoPendiente });
         envidoPendiente = true;
         break;
+      case 'cantarEnvidoYTruco':
+        // Las dos cosas de una vez: primero se responde el envido, después el truco (4.8).
+        hechos.push({ tipo: 'cantaEnvido', jugador, canto: accion.canto, esSubida: false });
+        envidoPendiente = true;
+        nivelTruco += 1;
+        trucoPendiente = true;
+        hechos.push({ tipo: 'cantaTruco', jugador, nivel: nivelTruco });
+        break;
       case 'cantarTruco':
         if (envidoPendiente) {
           hechos.push({ tipo: 'noQuiereEnvido', jugador }); // 4.2.3

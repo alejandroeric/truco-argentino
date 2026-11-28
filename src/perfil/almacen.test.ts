@@ -133,3 +133,25 @@ describe('ajustes de efectos', () => {
     expect(cargarAjustes(alm)).toEqual(AJUSTES_INICIALES);
   });
 });
+
+describe('ajustes de sonido (versión 2)', () => {
+  it('los ajustes de la versión 1 se migran sin perder nada y dejan un backup', async () => {
+    const { CLAVE_AJUSTES, cargarAjustes } = await import('./ajustes');
+    const viejo = JSON.stringify({ version: 1, sacudir: false, vibrar: true, destellos: false });
+    const alm = memoria({ [CLAVE_AJUSTES]: viejo });
+    const a = cargarAjustes(alm);
+    expect(a.version).toBe(2);
+    expect(a.sacudir).toBe(false);
+    expect(a.destellos).toBe(false);
+    expect(a.ambiente).toBe(false); // el ambiente arranca apagado
+    expect(a.volumen.efectos).toBeGreaterThan(0);
+    expect(alm.datos[`${CLAVE_AJUSTES}.respaldo-v1`]).toBe(viejo);
+  });
+
+  it('un volumen fuera de rango se corrige', async () => {
+    const { CLAVE_AJUSTES, cargarAjustes } = await import('./ajustes');
+    const alm = memoria({ [CLAVE_AJUSTES]: JSON.stringify({ version: 2, volumen: { efectos: 7, voces: -1, ambiente: 'x' } }) });
+    const a = cargarAjustes(alm);
+    expect(a.volumen).toEqual({ efectos: 1, voces: 0, ambiente: 0.35 });
+  });
+});

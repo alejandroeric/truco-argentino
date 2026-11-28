@@ -179,6 +179,7 @@
   color: var(--hueso-tenue);
 }
 .hueco {
+  position: relative; /* para que el zoom quede por encima de las otras cartas */
   width: 62px;
   aspect-ratio: 630 / 950;
   border-radius: 6px;
@@ -491,6 +492,16 @@
 .mostradas .naipe {
   width: 52px;
 }
+.aviso-chico {
+  margin: 4px 0 10px;
+  font-weight: 600;
+}
+.dejar-partido {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
 .pensamientos {
   margin: 8px 0;
   font-size: 0.9rem;
@@ -539,4 +550,150 @@
   .carta-mia {
     width: 84px;
   }
+}
+/* Interruptor "Sumar truco" (envido y truco de una vez, REGLAS 4.8) */
+.mesa .sumar-truco[aria-pressed='true'] {
+  border-color: var(--amarillo);
+  background: rgb(242 181 58 / 0.18);
+  color: var(--amarillo);
+}
+
+/* --- Globos de diálogo (Fase 4e): versos y frases de los personajes --- */
+.mesa .globo {
+  position: absolute;
+  z-index: 6;
+  left: 12px;
+  right: 12px;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  background: var(--marfil);
+  color: var(--negro);
+  border-radius: 14px;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.55);
+  animation: aparecer 0.2s ease-out;
+}
+.mesa .globo.suyo {
+  top: 4px;
+  border: 2px solid var(--celeste);
+}
+.mesa .globo.mio {
+  bottom: 4px;
+  border: 2px solid var(--amarillo);
+}
+/* La colita apunta a quien habla: el rival está arriba, vos abajo. */
+.mesa .globo::after {
+  content: '';
+  position: absolute;
+  left: 28px;
+  border: 9px solid transparent;
+}
+.mesa .globo.suyo::after {
+  top: -18px;
+  border-bottom-color: var(--marfil);
+}
+.mesa .globo.mio::after {
+  bottom: -18px;
+  right: 28px;
+  left: auto;
+  border-top-color: var(--marfil);
+}
+
+/* Hoja "Decir un verso" */
+.versos {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.versos .verso {
+  display: grid;
+  gap: 4px;
+  min-height: 48px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 2px solid #4a443c;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hueso);
+  font: inherit;
+  cursor: pointer;
+}
+.versos .verso:hover,
+.versos .verso:focus-visible {
+  border-color: var(--amarillo);
+}
+.versos .verso .canto {
+  font-family: var(--fuente-cartel);
+  font-size: 1.1rem;
+  color: var(--amarillo);
+}
+.versos .verso .texto {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mesa .globo {
+    animation: none;
+  }
+}
+
+/* Hoja del envido: tus cartas a la vista y "Son buenas" ocupando toda la fila */
+.cartas-envido {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+.cartas-envido .naipe {
+  width: 56px;
+  border-radius: 5px;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+}
+.numeros .numero.son-buenas {
+  grid-column: 1 / -1;
+}
+
+/* Mazo junto a quien es mano */
+.mazo-mano {
+  position: absolute;
+  left: 12px;
+  bottom: 6px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.mazo-mano .pila {
+  position: relative;
+  width: 30px;
+  aspect-ratio: 630 / 950;
+}
+.mazo-mano .pila .reverso {
+  position: absolute;
+  inset: 0;
+  width: 30px;
+  border-radius: 3px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+.mazo-mano .pila .reverso:nth-child(2) {
+  translate: -2px -2px;
+}
+.mazo-mano .pila .reverso:nth-child(3) {
+  translate: -4px -4px;
+}
+.mazo-mano span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--amarillo);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Tu mazo va arriba de tus cartas (abajo lo taparían: en el celular ocupan todo el ancho). */
+.mi-mano .mazo-mano {
+  bottom: auto;
+  top: -66px;
+  left: 6px;
 }

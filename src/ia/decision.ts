@@ -57,7 +57,7 @@ interface Opcion {
 
 const ENVIDO: Accion = { tipo: 'cantarEnvido', canto: 'envido' };
 const pct = (p: number): string => `${Math.round(p * 100)}%`;
-const UMBRAL_ACEPTA: Record<CantoEnvido, number> = { envido: 25, realEnvido: 27, faltaEnvido: 29 };
+const UMBRAL_ACEPTA: Record<CantoEnvido, number> = { envido: 25, realEnvido: 27, faltaEnvido: 28 };
 
 export class JugadorIA {
   readonly hab: Habilidades;
@@ -237,7 +237,29 @@ export class JugadorIA {
       this.ultimaRazon = 'tiene flor';
       return { tipo: 'cantarFlor' };
     }
-    return this.iniciarEnvido(ctx);
+    const envido = this.iniciarEnvido(ctx);
+    return envido?.tipo === 'cantarEnvido' ? this.quizasConTruco(ctx, envido) : envido;
+  }
+
+  /**
+   * "Envido y truco" de una vez (REGLAS 4.8). Sobre todo cuando va perdiendo por mucho, para
+   * llevarse al menos el envido no querido; a veces también con buenas cartas o de mentira, para
+   * que el canto doble no delate nada.
+   */
+  private quizasConTruco(ctx: Contexto, envido: Extract<Accion, { tipo: 'cantarEnvido' }>): Accion {
+    const { v, yo, el } = ctx;
+    const doble: Accion = { tipo: 'cantarEnvidoYTruco', canto: envido.canto };
+    if (!this.puede(v, doble)) return envido;
+    const obj = v.config.puntosPorChico;
+    const atras = v.puntos[el] - v.puntos[yo] >= obj / 3;
+    let p = atras ? 0.55 : ctx.pTruco >= 0.7 ? 0.2 : 0.08;
+    if (!atras && leDaElChico(ctx.marcador, valorTruco(1))) p = 0; // no arriesga el chico por el truco
+    if (this.hab.estadoEmocional && estadoEmocional(v, this.memoria) === 'desesperado') p *= 1.3;
+    if (this.azar() < p) {
+      this.ultimaRazon = atras ? 'canta envido y truco porque va perdiendo por mucho' : 'canta envido y truco';
+      return doble;
+    }
+    return envido;
   }
 
   // --- Envido ---------------------------------------------------------------
@@ -246,25 +268,39 @@ export class JugadorIA {
     return puntosEnvidoQuerido(cantos, valorFalta(ctx.v.puntos, ctx.v.config.puntosPorChico, ganador));
   }
 
-  private evEnvidoQuerido(ctx: Contexto, cantos: readonly CantoEnvido[]): number {
-    const { pEnvido: p } = ctx;
+  private evEnvidoQuerido(ctx: Contexto, cantos: readonly CantoEnvido[], p = ctx.pEnvido): number {
     return p * this.U(ctx, this.valorQuerido(ctx, cantos, ctx.yo), 0) + (1 - p) * this.U(ctx, 0, this.valorQuerido(ctx, cantos, ctx.el));
   }
 
-  /** Probabilidad de que el rival quiera esta secuencia de envido. */
-  private pRivalQuiereEnvido(ctx: Contexto, cantos: readonly CantoEnvido[]): number {
+  /**
+   * Cómo respondería el rival a esta secuencia de envido: la probabilidad de que la quiera y la
+   * de que la IA gane SI la quiere. Lo segundo es clave: el rival quiere sobre todo cuando tiene
+   * buen envido, así que no alcanza con las chances contra una mano cualquiera (con 21, contra
+   * cualquiera gana la mitad; contra alguien que quiere la falta, casi nunca).
+   */
+  private respuestaAlEnvido(ctx: Contexto, cantos: readonly CantoEnvido[]): { pQuiere: number; pGanoSiQuiere: number } {
     const ultimo = cantos[cantos.length - 1]!;
-    // Si ganar el envido le da el chico, el rival quiere con menos.
+    // Si ganar el envido le da el chico, el rival quiere con menos... salvo que perderlo también
+    // le cueste el chico (la falta en las malas): ahí se juega todo y quiere solo con mucho.
     const leSirve = leDaElChico(ctx.marcador, this.valorQuerido(ctx, cantos, ctx.el));
-    const umbral = UMBRAL_ACEPTA[ultimo] - (leSirve ? 5 : 0);
-    let p = 0.8 * probEnvido(ctx.cre, (e) => e >= umbral) + 0.1;
+    const loArriesga = ctx.v.puntos[ctx.yo] + this.valorQuerido(ctx, cantos, ctx.yo) >= ctx.v.config.puntosPorChico;
+    const umbral = UMBRAL_ACEPTA[ultimo] - (leSirve && !loArriesga ? 5 : 0);
+    const gano = (e: number): boolean => ctx.miEnvido > e || (ctx.miEnvido === e && ctx.soyMano);
+    const pFuerte = probEnvido(ctx.cre, (e) => e >= umbral);
+    const pGanoFuerte = probEnvido(ctx.cre, (e) => e >= umbral && gano(e));
+    const pGanoFlojo = ctx.pEnvido - pGanoFuerte;
+    // Con buen envido quiere 9 de cada 10 veces; con poco, 1 de cada 10 (por error o mintiendo).
+    const quierenFuertes = 0.9 * pFuerte;
+    const quierenFlojos = 0.1 * (1 - pFuerte);
+    const pGanoSiQuiere = (0.9 * pGanoFuerte + 0.1 * pGanoFlojo) / (quierenFuertes + quierenFlojos || 1e-6);
+    let p = 0.8 * pFuerte + 0.1;
     if (this.hab.pesca === 'siYDetecta' && this.rivalPodriaEstarPescando(ctx)) p = Math.min(0.95, p + 0.15);
     // El Taita también lleva la cuenta de cuánto quiere este rival en la práctica.
     if (this.hab.perfil === 'completo') {
       const { envidoNoQuiso, envidoRespondio } = this.memoria.perfil;
       p = (p * 4 + (envidoRespondio - envidoNoQuiso)) / (4 + envidoRespondio);
     }
-    return p;
+    return { pQuiere: p, pGanoSiQuiere: Math.min(1, Math.max(0, pGanoSiQuiere)) };
   }
 
   private rivalPodriaEstarPescando(ctx: Contexto): boolean {
@@ -273,8 +309,8 @@ export class JugadorIA {
   }
 
   private evCantarEnvido(ctx: Contexto, cantos: readonly CantoEnvido[]): number {
-    const pq = this.pRivalQuiereEnvido(ctx, cantos);
-    return pq * this.evEnvidoQuerido(ctx, cantos) + (1 - pq) * this.U(ctx, puntosEnvidoNoQuerido(cantos), 0);
+    const { pQuiere: pq, pGanoSiQuiere } = this.respuestaAlEnvido(ctx, cantos);
+    return pq * this.evEnvidoQuerido(ctx, cantos, pGanoSiQuiere) + (1 - pq) * this.U(ctx, puntosEnvidoNoQuerido(cantos), 0);
   }
 
   private iniciarEnvido(ctx: Contexto): Accion | null {
@@ -294,11 +330,20 @@ export class JugadorIA {
       }
     }
 
+    // Primero decide SI canta (el mejor canto contra callarse) y recién después cuál: si compitieran
+    // los tres cantos contra callarse, el azar le daría tres chances a cantar y una a callarse.
     const base = this.U(ctx, 0, 0);
-    const opciones: Opcion[] = [{ accion: { tipo: 'jugarCarta', carta: v.misCartas[0]! }, valor: base }];
-    for (const a of cantos) opciones.push({ accion: a, valor: this.evCantarEnvido(ctx, [a.canto]), esCanto: true });
-    const elegida = this.elegir(opciones, `calculó ${pct(ctx.pEnvido)} de ganar el envido`);
-    if (elegida.tipo === 'cantarEnvido') return elegida;
+    const conValor = cantos.map((a) => ({ accion: a, valor: this.evCantarEnvido(ctx, [a.canto]), esCanto: true }));
+    const mejorCanto = conValor.reduce((m, o) => (o.valor > m.valor ? o : m));
+    // Por cálculo canta solo si le conviene claramente (al menos medio punto): cuando cantar y
+    // callarse dan casi lo mismo, se calla. Cantar con poco es mentir, y eso va por su camino
+    // (abajo), según la personalidad, no por un empate de cuentas.
+    const medioPunto = 0.5 * Math.abs(this.U(ctx, 1, 0) - base);
+    if (mejorCanto.valor >= base + medioPunto) {
+      const opciones: Opcion[] = [{ accion: { tipo: 'jugarCarta', carta: v.misCartas[0]! }, valor: base + medioPunto }, mejorCanto];
+      const elegida = this.elegir(opciones, `calculó ${pct(ctx.pEnvido)} de ganar el envido`);
+      if (elegida.tipo === 'cantarEnvido') return this.variarCanto(conValor, base + medioPunto, elegida);
+    }
 
     // Mentir: cantar envido sin tener, si el marcador lo permite.
     const riesgo = this.valorQuerido(ctx, ['envido'], ctx.el);
@@ -308,6 +353,23 @@ export class JugadorIA {
       return ENVIDO;
     }
     return null;
+  }
+
+  /**
+   * Entre los cantos que convienen, no elige siempre el mejor: si no, con buen envido cantaría
+   * siempre lo mismo y se le leería el juego. Sortea con más chances para el que más conviene.
+   */
+  private variarCanto(conValor: { accion: Accion; valor: number }[], piso: number, mejor: Accion): Accion {
+    if (this.hab.mentira === 'obvia') return mejor; // el Dominguero es previsible
+    const buenos = conValor.filter((o) => o.valor > piso);
+    const total = buenos.reduce((s, o) => s + (o.valor - piso), 0);
+    if (buenos.length <= 1 || total <= 0) return mejor;
+    let r = this.azar() * total;
+    for (const o of buenos) {
+      r -= o.valor - piso;
+      if (r <= 0) return o.accion;
+    }
+    return mejor;
   }
 
   private responderEnvido(ctx: Contexto): Accion {
@@ -385,8 +447,30 @@ export class JugadorIA {
     return (modelo * 4 + trucoNoQuiso) / (4 + trucoRespondio);
   }
 
-  private evTruco(ctx: Contexto, valor: number): number {
-    return ctx.pTruco * this.U(ctx, valor, 0) + (1 - ctx.pTruco) * this.U(ctx, 0, valor);
+  /**
+   * Chances de ganar la mano SI el rival quiere el truco. Quien quiere suele tener cartas: con
+   * una carta sin valor, que el rival diga "quiero" casi siempre es mala noticia.
+   */
+  private pTrucoSiQuiere(ctx: Contexto): number {
+    const { cre, est } = ctx;
+    if (cre.total <= 0) return ctx.pTruco;
+    const fuertes = cre.manos.filter((m) => m.potencia >= 17);
+    const flojas = cre.manos.filter((m) => m.potencia < 17);
+    const peso = (ms: typeof cre.manos): number => ms.reduce((s, m) => s + m.peso, 0);
+    const pFuertes = peso(fuertes);
+    const pFlojas = peso(flojas);
+    const gana = (ms: typeof cre.manos, total: number): number => (total > 0 ? probGanarTruco(est, { manos: ms, total }) : 0);
+    // Con la mano fuerte quiere casi siempre; con la floja, una de cada cinco (o para no achicarse).
+    const qF = 0.95 * pFuertes;
+    const qD = 0.2 * pFlojas;
+    if (qF + qD <= 0) return ctx.pTruco;
+    let p = (qF * gana(fuertes, pFuertes) + qD * gana(flojas, pFlojas)) / (qF + qD);
+    if (this.memoria.picado > 0) p = Math.min(1, p + (this.hab.picarse === 'real' ? 0.15 : 0.08));
+    return p;
+  }
+
+  private evTruco(ctx: Contexto, valor: number, p = ctx.pTruco): number {
+    return p * this.U(ctx, valor, 0) + (1 - p) * this.U(ctx, 0, valor);
   }
 
   private iniciarTruco(ctx: Contexto): Accion | null {
@@ -400,7 +484,7 @@ export class JugadorIA {
     const actual = valorTruco(v.truco.nivel);
     const siguiente = valorTruco((v.truco.nivel + 1) as 1 | 2 | 3);
     const pNo = this.pRivalNoQuiereTruco(ctx);
-    const evCantar = pNo * this.U(ctx, actual, 0) + (1 - pNo) * this.evTruco(ctx, siguiente);
+    const evCantar = pNo * this.U(ctx, actual, 0) + (1 - pNo) * this.evTruco(ctx, siguiente, this.pTrucoSiQuiere(ctx));
     const evCallar = this.evTruco(ctx, actual);
     // Jugada de engaño (mano floja) y nivel "sin patrón": el cálculo define la probabilidad
     // de cantar, nunca la decisión fija, para que no se le pueda leer el juego.
@@ -415,9 +499,12 @@ export class JugadorIA {
       return null;
     }
 
+    // Como en el envido: por cálculo canta solo si le conviene claramente (medio punto). Con un
+    // empate de cuentas se calla; el truco con poco va por el camino de la mentira (abajo).
+    const medioPunto = 0.5 * Math.abs(this.U(ctx, 1, 0) - this.U(ctx, 0, 0));
     const opciones: Opcion[] = [
       { accion: { tipo: 'cantarTruco' }, valor: evCantar, esCanto: true },
-      { accion: { tipo: 'jugarCarta', carta: v.misCartas[0]! }, valor: evCallar },
+      { accion: { tipo: 'jugarCarta', carta: v.misCartas[0]! }, valor: evCallar + medioPunto },
     ];
     const elegida = this.elegir(opciones, `calculó ${pct(ctx.pTruco)} de ganar la mano`);
 
@@ -469,7 +556,7 @@ export class JugadorIA {
       const pNo = 0.5 * this.pRivalNoQuiereTruco(ctx);
       opciones.push({
         accion: { tipo: 'cantarTruco' },
-        valor: pNo * this.U(ctx, siQuiero, 0) + (1 - pNo) * this.evTruco(ctx, masAlto),
+        valor: pNo * this.U(ctx, siQuiero, 0) + (1 - pNo) * this.evTruco(ctx, masAlto, this.pTrucoSiQuiere(ctx)),
         esCanto: true,
       });
     }
@@ -524,7 +611,9 @@ export class JugadorIA {
   private cartaDePrincipiante(ctx: Contexto): Accion {
     const { v, est } = ctx;
     const ordenadas = [...v.misCartas].sort((a, b) => jerarquia(a) - jerarquia(b));
-    if (this.azar() < this.hab.errores) {
+    // En la ronda que define la mano (por ejemplo, la segunda después de una parda) ni el
+    // principiante se equivoca: ahí se juega todo.
+    if (!esRondaDefinitoria(est) && this.azar() < this.hab.errores) {
       return { tipo: 'jugarCarta', carta: ordenadas[Math.floor(this.azar() * ordenadas.length)]! };
     }
     if (est.mesaEl >= 0) {
@@ -541,7 +630,9 @@ export class JugadorIA {
     const evaluadas = evaluarCartas(est, ctx.cre);
     const jugar = (carta: Carta): Accion => ({ tipo: 'jugarCarta', carta });
 
-    if (this.azar() < this.hab.errores) {
+    // En la ronda que define la mano no hay errores a propósito.
+    const define = esRondaDefinitoria(est);
+    if (!define && this.azar() < this.hab.errores) {
       this.ultimaRazon = 'error a propósito con la carta';
       if (this.config.dificultad === 'dominguero') {
         // Tira la más alta de entrada.
@@ -551,8 +642,14 @@ export class JugadorIA {
     }
 
     const mejor = Math.max(...evaluadas.map((e) => e.prob));
-    const parejas = evaluadas.filter((e) => e.prob >= mejor - 0.02).map((e) => e.carta);
+    // En la ronda que define no se regala nada: solo las cartas con las mejores chances. Y si
+    // empieza ella (después de una parda, por ejemplo), juega la más alta: ahí se define todo.
+    const parejas = evaluadas.filter((e) => e.prob >= mejor - (define ? 1e-9 : 0.02)).map((e) => e.carta);
     this.ultimaRazon = `elige la carta que más chances le da (${pct(mejor)} de ganar la mano)`;
+    if (define && est.mesaEl < 0) {
+      this.ultimaRazon = `la ronda define la mano: juega la más alta (${pct(mejor)} de ganar)`;
+      return jugar([...parejas].sort((a, b) => jerarquia(b) - jerarquia(a))[0]!);
+    }
     if (parejas.length === 1 || this.hab.cartaFuerte === 'no') return jugar(parejas[0]!);
 
     // Entre cartas igual de buenas: esconder la alta en primera (según personalidad) o variar.

@@ -39,15 +39,14 @@ describe('niveles de efecto', () => {
     expect(e?.nivel).toBe(3);
   });
 
-  it('falta envido querida es nivel 4 y ganar la mano es al menos nivel 3', () => {
+  it('falta envido querida es nivel 4 y ganar la mano (acá, el chico por la falta) es al menos nivel 3', () => {
     let p = base();
     let e;
     [p] = paso(p, 0, { tipo: 'cantarEnvido', canto: 'faltaEnvido' });
     [p, e] = paso(p, 1, { tipo: 'quiero' });
     expect(e?.nivel).toBe(4);
     [p] = paso(p, 0, { tipo: 'declararEnvido', puntos: 27 });
-    [p] = paso(p, 1, { tipo: 'sonBuenas' });
-    [p, e] = paso(p, 0, { tipo: 'irseAlMazo' });
+    [p, e] = paso(p, 1, { tipo: 'sonBuenas' });
     expect(e?.nivel).toBeGreaterThanOrEqual(3);
     expect(mereceRevelacion(p)).toBe(true);
   });
