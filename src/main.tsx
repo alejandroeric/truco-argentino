@@ -7,8 +7,21 @@ import './estilos/base.css';
 import './estilos/pantallas.css';
 import './mesa/mesa.css';
 
-createRoot(document.getElementById('raiz')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const raiz = createRoot(document.getElementById('raiz')!);
+
+// Pantallas de demostración, solo en desarrollo (no llegan a la app publicada).
+if (import.meta.env.DEV && new URLSearchParams(location.search).get('demo') === 'revelacion') {
+  void import('./mesa/DemoRevelacion').then(({ DemoRevelacion }) =>
+    raiz.render(
+      <StrictMode>
+        <DemoRevelacion />
+      </StrictMode>,
+    ),
+  );
+} else {
+  raiz.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

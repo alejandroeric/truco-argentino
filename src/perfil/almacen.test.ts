@@ -121,3 +121,15 @@ describe('arte', () => {
     expect(estilos.size).toBe(4);
   });
 });
+
+describe('ajustes de efectos', () => {
+  it('arrancan prendidos, se guardan y se leen; si están dañados vuelven a los iniciales', async () => {
+    const { AJUSTES_INICIALES, CLAVE_AJUSTES, cargarAjustes, guardarAjustes } = await import('./ajustes');
+    const alm = memoria();
+    expect(cargarAjustes(alm)).toEqual(AJUSTES_INICIALES);
+    guardarAjustes(alm, { ...AJUSTES_INICIALES, vibrar: false });
+    expect(cargarAjustes(alm).vibrar).toBe(false);
+    alm.escribir(CLAVE_AJUSTES, 'basura');
+    expect(cargarAjustes(alm)).toEqual(AJUSTES_INICIALES);
+  });
+});

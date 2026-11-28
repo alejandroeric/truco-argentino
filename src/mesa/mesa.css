@@ -270,31 +270,114 @@
   border: none;
   border-radius: 8px;
   background: none;
-  transition: transform 0.15s ease-out;
+  cursor: grab;
+}
+.carta-mia:active {
+  cursor: grabbing;
 }
 .carta-mia .naipe {
   border-radius: 8px;
 }
+/* El abanico usa rotate/translate (se combinan con el transform que maneja Motion). */
 .carta-mia:nth-child(1):not(:only-child) {
-  transform: rotate(-4deg) translateY(6px);
+  rotate: -4deg;
+  translate: 0 6px;
 }
 .carta-mia:nth-child(3) {
-  transform: rotate(4deg) translateY(6px);
+  rotate: 4deg;
+  translate: 0 6px;
 }
 .carta-mia:not(:disabled) .naipe {
   box-shadow:
     0 0 0 3px var(--amarillo),
     0 8px 16px rgb(0 0 0 / 0.6);
 }
-.carta-mia:not(:disabled):hover,
-.carta-mia:not(:disabled):focus-visible {
-  transform: translateY(-8px);
+.carta-mia.elegida .naipe {
+  box-shadow:
+    0 0 0 3px var(--amarillo),
+    0 0 0 6px var(--rojo),
+    0 14px 24px rgb(0 0 0 / 0.7);
 }
 .carta-mia:disabled {
   cursor: default;
 }
 .carta-mia:disabled .naipe {
   filter: brightness(0.88);
+}
+
+/* Destello de la carta que ganó la ronda (nivel 2): uno solo, corto. */
+.hueco.destello .naipe {
+  animation: destello 0.6s ease-out;
+}
+@keyframes destello {
+  30% {
+    box-shadow:
+      0 0 0 3px var(--amarillo),
+      0 0 22px 8px rgb(242 181 58 / 0.75);
+  }
+}
+
+/* --- Revelación del envido grande (DISENO.md 6.5) --- */
+.revelacion {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(5 8 6 / 0.86);
+  animation: oscurecer 0.3s ease-out;
+}
+@keyframes oscurecer {
+  from {
+    background: rgb(5 8 6 / 0);
+  }
+}
+.revelacion .contenido {
+  max-width: 420px;
+  text-align: center;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+.revelacion h2 {
+  font-size: 2.4rem;
+  margin: 0;
+}
+.revelacion .declarado {
+  margin: 0;
+  color: var(--hueso-tenue);
+}
+.cartas-revelacion {
+  display: flex;
+  gap: 12px;
+  min-height: 150px;
+}
+.carta-3d {
+  width: 96px;
+  perspective: 700px;
+}
+.carta-3d .caras {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.carta-3d .cara {
+  backface-visibility: hidden;
+}
+.carta-3d .dorso {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+.carta-3d .reverso {
+  width: 96px;
+}
+.revelacion .ganador {
+  font-family: var(--fuente-cartel);
+  font-size: 1.8rem;
+  color: var(--amarillo);
+  text-shadow: 2px 2px 0 #7a1c16;
+  margin: 0;
 }
 
 /* --- Cantos --- */
@@ -431,8 +514,8 @@
   .hoja {
     animation: none;
   }
-  .carta-mia {
-    transition: none;
+  .revelacion {
+    animation: none;
   }
 }
 

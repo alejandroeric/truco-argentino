@@ -22,6 +22,7 @@ import {
   registrarResultado,
   type Datos,
 } from './perfil/almacen';
+import { cargarAjustes, guardarAjustes, type AjustesEfectos } from './perfil/ajustes';
 
 type Pantalla =
   | { tipo: 'inicio' }
@@ -37,6 +38,7 @@ const inicial = cargar(almacenamientoNavegador);
 export function App() {
   const [datos, setDatos] = useState<Datos>(inicial.datos);
   const [aviso, setAviso] = useState<string | null>(inicial.aviso);
+  const [efectos, setEfectos] = useState<AjustesEfectos>(() => cargarAjustes(almacenamientoNavegador));
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: inicial.datos.perfiles.length > 0 ? 'inicio' : 'nuevo' });
   const perfil = datos.perfiles.find((p) => p.id === datos.ultimoPerfil) ?? null;
 
@@ -108,6 +110,7 @@ export function App() {
           configIA={{ dificultad: pantalla.dificultad, personalidad: pantalla.rival.personalidad }}
           rival={pantalla.rival}
           reverso={perfil.reverso}
+          efectos={efectos}
           onTerminar={(gane) => actualizar(registrarResultado(datos, perfil.id, pantalla.dificultad, gane))}
           onSalir={() => irA({ tipo: 'menu' })}
         />
@@ -118,6 +121,11 @@ export function App() {
       return (
         <Ajustes
           perfil={perfil}
+          efectos={efectos}
+          onCambiarEfectos={(nuevos) => {
+            setEfectos(nuevos);
+            guardarAjustes(almacenamientoNavegador, nuevos);
+          }}
           onCambiar={(cambios) => actualizar(actualizarPerfil(datos, perfil.id, cambios))}
           onBorrar={() => {
             actualizar(borrarPerfil(datos, perfil.id));

@@ -1,5 +1,6 @@
 // Mesa de juego (DISENO.md 6.4): paño con luz cenital, rival arriba, rondas en el centro, tu mano
 // abajo y los cantos al alcance del pulgar. El movimiento llega en la etapa 3c.
+import { motion, useAnimate, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import {
   aplicarAccion,
@@ -26,6 +27,9 @@ import { Retrato } from '../pantallas/Retrato';
 import { Reverso } from '../pantallas/Reverso';
 import { Fosforos } from './Fosforos';
 import { Naipe } from './Naipe';
+import { mereceRevelacion, nivelDeEvento, type Evento } from './efectos';
+import { Revelacion } from './Revelacion';
+import type { AjustesEfectos } from '../perfil/ajustes';
 import { etiquetaAccion, fraseDeAccion, lineasDelResumen } from './textos';
 
 const YO: Jugador = 0;
@@ -36,6 +40,7 @@ export function Mesa({
   configIA,
   rival,
   reverso,
+  efectos,
   onTerminar,
   onSalir,
 }: {
@@ -44,6 +49,7 @@ export function Mesa({
   rival: Rival;
   /** Reverso elegido por el jugador: es el que se ve en las cartas del rival. */
   reverso: IdReverso;
+  efectos: AjustesEfectos;
   /** Se llama una sola vez cuando termina el partido. */
   onTerminar: (gane: boolean) => void;
   onSalir: () => void;
@@ -58,6 +64,16 @@ export function Mesa({
   /** Cartel fileteado con el último canto (dura un momento en el centro del paño). */
   const [cartel, setCartel] = useState<{ texto: string; quien: Jugador; clave: number } | null>(null);
   const [saliendo, setSaliendo] = useState(false);
+  /** Movimiento: la mesa se sacude con las jugadas grandes (skill game-feel). */
+  const [alcance, animar] = useAnimate<HTMLElement>();
+  const reducir = useReducedMotion() ?? false;
+  /** Ronda recién ganada, para el destello de la carta ganadora. */
+  const [destello, setDestello] = useState<{ ronda: number; clave: number } | null>(null);
+  /** Carta tocada una vez (con el segundo toque se juega). */
+  const [elegida, setElegida] = useState<string | null>(null);
+  const arrastrando = useRef(false);
+  /** Manos cuya revelación ya se vio. */
+  const [revelada, setRevelada] = useState(0);
 
   function aplicar(j: Jugador, accion: Accion) {
     const r = aplicarAccion(partido, j, accion);
@@ -67,7 +83,29 @@ export function Mesa({
       setCartel({ texto: etiquetaAccion(partido, accion), quien: j, clave: Date.now() });
     }
     setPartido(r.partido);
+    const evento = nivelDeEvento(partido, r.partido, j, accion);
+    if (evento) sentir(evento);
   }
+
+  /** Efectos proporcionales al nivel (DISENO.md 9), respetando ajustes y "reducir movimiento". */
+  function sentir(e: Evento) {
+    if (e.rondaDefinida !== null && efectos.destellos && !reducir) setDestello({ ronda: e.rondaDefinida, clave: Date.now() });
+    if (e.nivel < 3) return;
+    if (efectos.sacudir && !reducir && alcance.current) {
+      const a = e.nivel === 4 ? 9 : 4;
+      void animar(alcance.current, { x: [0, -a, a, -a * 0.6, a * 0.6, -a * 0.25, 0] }, { duration: e.nivel === 4 ? 0.55 : 0.35 });
+    }
+    // El navegador solo deja vibrar después de que el jugador tocó la pantalla.
+    const nav = globalThis.navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
+    if (efectos.vibrar && nav?.userActivation?.hasBeenActive) nav.vibrate?.(e.nivel === 4 ? [50, 40, 90] : 35);
+  }
+
+  // El destello dura un instante.
+  useEffect(() => {
+    if (!destello) return;
+    const t = setTimeout(() => setDestello(null), 700);
+    return () => clearTimeout(t);
+  }, [destello]);
 
   // El cartel del canto se va solo.
   useEffect(() => {
@@ -118,13 +156,14 @@ export function Mesa({
   const declaraciones = v.acciones.filter((a) => a.tipo === 'declararEnvido');
   const misPuntosEnvido = puntosDeEnvido(v.misCartasIniciales);
 
+  const mostrarRevelacion = mereceRevelacion(partido) && revelada !== v.numeroDeMano;
   const enEspera = v.actua === RIVAL;
   const objetivo = config.puntosPorChico;
   const apodo = retrato(rival.retrato).apodo;
   const pronombre = apodo.startsWith('La ') ? 'ella' : 'él';
 
   return (
-    <main className="mesa">
+    <main className="mesa" ref={alcance}>
       <header className="cabecera-mesa">
         <div className={`rival-cara ${enEspera ? 'pensando' : ''}`}>
           <Retrato id={rival.retrato} ancho={52} redondo decorativo />
@@ -157,8 +196,8 @@ export function Mesa({
           return (
             <div key={i} className={`ronda ${resultado === null ? '' : 'jugada'}`}>
               <span className="titulo">{['Primera', 'Segunda', 'Tercera'][i]}</span>
-              <Hueco carta={r?.cartas[RIVAL] ?? null} gana={resultado === RIVAL} />
-              <Hueco carta={r?.cartas[YO] ?? null} gana={resultado === YO} />
+              <Hueco carta={r?.cartas[RIVAL] ?? null} gana={resultado === RIVAL} destello={destello?.ronda === i && resultado === RIVAL} reducir={reducir} />
+              <Hueco carta={r?.cartas[YO] ?? null} gana={resultado === YO} destello={destello?.ronda === i && resultado === YO} reducir={reducir} />
               <span className="resultado">
                 {resultado === null ? '' : resultado === 'parda' ? 'Parda' : resultado === YO ? 'Ganaste' : `Ganó ${pronombre}`}
               </span>
@@ -174,22 +213,48 @@ export function Mesa({
       </section>
 
       <p className={`estado ${enEspera ? 'espera' : ''}`} role="status">
-        {textoDeEstado(partido, v)}
+        {elegida && v.fase === 'jugando' && v.actua === YO ? 'Tocala de nuevo o arrastrala al paño para jugarla.' : textoDeEstado(partido, v)}
       </p>
 
       <section className="mi-mano" aria-label="Tus cartas">
         {v.misCartas.map((c) => {
           const accion = cartasJugables.find((a) => mismaCarta(a.carta, c));
+          const id = idCarta(c);
+          const jugar = (): void => {
+            setElegida(null);
+            if (accion) aplicar(YO, accion);
+          };
           return (
-            <button
-              key={idCarta(c)}
-              className="carta-mia"
+            <motion.button
+              key={id}
+              className={`carta-mia ${elegida === id ? 'elegida' : ''}`}
               disabled={!accion}
-              onClick={() => accion && aplicar(YO, accion)}
-              aria-label={`Jugar el ${nombreCarta(c)}`}
+              aria-pressed={elegida === id}
+              aria-label={`${nombreCarta(c)}. Tocá dos veces o arrastrala al paño para jugarla`}
+              // Arrastre (skill gestures): la carta va pegada al dedo y, si no se suelta sobre el
+              // paño, vuelve rápido a la mano con un resorte.
+              drag={accion ? true : false}
+              dragSnapToOrigin
+              dragElastic={0.25}
+              dragTransition={{ bounceStiffness: 500, bounceDamping: 30 }}
+              onDragStart={() => (arrastrando.current = true)}
+              onDragEnd={(_, info) => {
+                setTimeout(() => (arrastrando.current = false), 0);
+                if (info.offset.y < -110 || info.velocity.y < -650) jugar();
+              }}
+              // Relojeo: mantenerla apretada la levanta y la inclina, como mirándola de canto.
+              whileTap={reducir ? undefined : { y: -14, rotateX: 16, scale: 1.04 }}
+              whileHover={reducir || !accion ? undefined : { y: -8 }}
+              animate={{ y: elegida === id ? -18 : 0 }}
+              style={{ transformPerspective: 700, touchAction: 'none' }}
+              onClick={() => {
+                if (arrastrando.current || !accion) return;
+                if (elegida === id) jugar();
+                else setElegida(id);
+              }}
             >
               <Naipe carta={c} ancho={104} decorativo />
-            </button>
+            </motion.button>
           );
         })}
       </section>
@@ -255,7 +320,11 @@ export function Mesa({
         </section>
       )}
 
-      {v.fase === 'manoTerminada' || v.fase === 'partidoTerminado' ? (
+      {mostrarRevelacion && (
+        <Revelacion v={v} apodo={apodo} reverso={reverso} onListo={() => setRevelada(v.numeroDeMano)} />
+      )}
+
+      {(v.fase === 'manoTerminada' || v.fase === 'partidoTerminado') && !mostrarRevelacion ? (
         <Resumen
           v={v}
           pensamientos={pensamientos.current}
@@ -270,11 +339,17 @@ export function Mesa({
   );
 }
 
-function Hueco({ carta, gana }: { carta: Carta | null; gana: boolean }) {
+function Hueco({ carta, gana, destello, reducir }: { carta: Carta | null; gana: boolean; destello: boolean; reducir: boolean }) {
   return carta ? (
-    <div className={`hueco ${gana ? 'gana' : ''}`}>
+    // La carta llega al paño deslizándose (nivel 1) y la ganadora destella (nivel 2).
+    <motion.div
+      className={`hueco ${gana ? 'gana' : ''} ${destello ? 'destello' : ''}`}
+      initial={reducir ? false : { y: 28, opacity: 0, scale: 0.92 }}
+      animate={{ y: 0, opacity: 1, scale: destello ? [1, 1.12, 1] : 1 }}
+      transition={{ type: 'spring', duration: 0.4, bounce: 0.2 }}
+    >
       <Naipe carta={carta} ancho={62} />
-    </div>
+    </motion.div>
   ) : (
     <div className="hueco vacio" />
   );
