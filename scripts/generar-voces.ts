@@ -25,6 +25,12 @@ interface ConfigVoz {
   parecido: number;
   /** 0 a 1: cuánto exagera el estilo (más alto = más actuada, pero gasta más tiempo). */
   estilo: number;
+  /**
+   * Cantos con más fuerza (truco, retruco, vale cuatro, envido...): menos estabilidad, más estilo
+   * y el texto en mayúsculas (la versión "B" que eligió Eric). Si es false, cantan con los ajustes
+   * de siempre ("A"). Las frases, números y versos no cambian.
+   */
+  cantoFuerte?: boolean;
 }
 
 const MODELO = 'eleven_multilingual_v2'; // estable: los modelos "beta" no tienen licencia comercial
@@ -51,10 +57,20 @@ const clave = process.env.ELEVENLABS_API_KEY;
 /** Los cantos y los versos llevan signos de exclamación para que suenen cantados, no leídos. */
 const cantados = new Set<string>([...Object.values(CANTOS)]);
 const numeros = new Set<string>(Object.values(NUMEROS));
-function textoParaLaVoz(texto: string): string {
+function textoParaLaVoz(texto: string, cfg: ConfigVoz): string {
   if (numeros.has(texto)) return `${texto}.`;
-  if (cantados.has(texto)) return `¡${texto}!`;
+  if (cantados.has(texto)) return cfg.cantoFuerte ? `¡¡${texto.toUpperCase()}!!` : `¡${texto}!`;
   return texto;
+}
+
+function ajustesDeVoz(texto: string, cfg: ConfigVoz) {
+  const fuerte = cfg.cantoFuerte && cantados.has(texto);
+  return {
+    stability: fuerte ? 0.25 : cfg.estabilidad,
+    similarity_boost: cfg.parecido,
+    style: fuerte ? 0.75 : cfg.estilo,
+    use_speaker_boost: true,
+  };
 }
 
 async function generar(cfg: ConfigVoz, texto: string, destino: string): Promise<void> {
@@ -63,9 +79,9 @@ async function generar(cfg: ConfigVoz, texto: string, destino: string): Promise<
       method: 'POST',
       headers: { 'xi-api-key': clave!, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
       body: JSON.stringify({
-        text: textoParaLaVoz(texto),
+        text: textoParaLaVoz(texto, cfg),
         model_id: MODELO,
-        voice_settings: { stability: cfg.estabilidad, similarity_boost: cfg.parecido, style: cfg.estilo, use_speaker_boost: true },
+        voice_settings: ajustesDeVoz(texto, cfg),
       }),
     });
     if (r.ok) {

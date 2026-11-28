@@ -194,21 +194,39 @@ repite en el mismo partido.
 | Canto | Verso |
 |---|---|
 | Envido | Una carrera corrieron el sapo y la comadreja, y el sapo, al aventajarla, le dijo envido en la oreja. |
-| Envido (solo a un hombre) | De oro es la copa, de oro es el licor, y en el medio de la mesa te canto envido, señor. |
 | Envido | Vengo flaco de bolsillo pero gordo de coraje; te tiro un envido seco para ver si te da el traje. |
 | Real envido | Aunque suene presumido, yo te canto el real envido. |
 | Falta envido | No te agrandes, compañero (compañera), que recién empieza el baile; con estas tres porquerías te canto falta envido al aire. |
-| Falta envido y truco | Cuando era pequeño a mí me asustaba el cuco; ahora te asusto yo con falta envido y truco. |
 | Truco | No te asustes por la cara ni por cómo tiro el naipe; te canto truco de prepo y que Dios te acompañe. |
 | Truco | Tengo tres cartas tan lindas que parecen un dibujo; agarrate de la silla porque acá te canto truco. |
-| Quiero retruco | Si te gustó el durazno, bancate la pelusa; quiero retruco, hermano (hermana), y no pongas excusa. |
 | Quiero retruco (respondiendo un truco) | Vos me cantaste primero, te hiciste el guapo y el rudo (la guapa y la ruda); ¡quiero retruco, hermano (hermana), y te dejo bien mudo (muda)! |
 | Quiero retruco | No me vengas con chiquitas que yo juego a lo pesado; quiero retruco en la mesa y el partido liquidado. |
 | Quiero vale cuatro (si el otro tiró un 1) | Si pensás que me achico porque tiraste el as, ¡quiero vale cuatro, viejo (vieja), y no hablemos más! |
 | Flor | Por el río Paraná venía navegando un piojo, con un hachazo en el ojo y una flor en el ojal. |
 | Flor | Aquí me pongo a cantar porque no encuentro laburo; tengo tres tantos de flor y dos de truco seguro. |
-| Me voy al mazo | Con esta mano de ciego no le gano ni a un pichón; me voy al mazo callado y me guardo el corazón. |
 | Al ganar una ronda | ¡Tomá, para que te entretengas! |
+
+### Segunda tanda (cargada, pendiente de depurar)
+
+Eric pidió guardarlas todas y después quedarse con las mejores.
+
+| Canto | Verso |
+|---|---|
+| Flor | Tengo en la mano un misterio, tengo en el alma un dolor; no se me ponga tan serio (seria), que en la mano tengo flor. |
+| Flor | En la estancia del remanso, a una vaca medio loca la seguía un toro manso con una flor en la boca. |
+| Flor | Ayer pasé por tu casa y me tiraste con una flor; hoy cuando pase de nuevo: ¡sin maceta, por favor! |
+| Envido (subiendo un envido del otro) | En la puerta de mi casa tengo una planta de pino; si no tenés treinta y tres, no me cantes el envido. |
+| Envido (respondiendo un truco: "el envido va primero") | Por el río Paraná venía navegando un tero, y en el pico traía un cartel que decía: ¡envido primero! |
+| Falta envido | En el medio de la mar suspiraba un pejerrey, y en el suspiro decía: ¡falta envido, che, mi rey (mi reina)! |
+| Truco | A mí no me asustan sombras ni bultos que se menean; te canto el truco, paisano (paisana), pa' que veas cómo pelean. |
+| Truco | No me asustan los relámpagos ni el ruido de los carruajes; te canto el truco, paisano (paisana), pa' medirte el coraje. |
+| Truco | En el fondo de mi rancho tengo un perro muy astuto, que apenas ve buenas cartas empieza a ladrar: ¡truco! |
+| Truco | De allá vengo, de la sierra, donde canta el benteveo; te canto el truco, amigo (amiga), aunque me veas medio feo. |
+| Remate: al abrir la ronda con un ancho o un siete bravo | Tomá, matá esa si podés. |
+| Remate: al abrir la ronda con un ancho o un siete bravo | Con este no me ganás ni en sueños. |
+| Remate: al abrir la ronda con el ancho de espada | Ahí tenés el patrón de la mesa. |
+
+Los remates por ahora los dice solo la máquina (el botón "Decir un verso" es para los cantos).
 
 Entre paréntesis, la versión para cuando escucha una mujer.
 

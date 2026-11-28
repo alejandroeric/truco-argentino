@@ -201,23 +201,21 @@ export type CantoConVerso =
 
 export interface Verso {
   id: string;
-  /** El canto que hace el verso, o 'ganaRonda' para "¡Tomá, para que te entretengas!". */
-  canto: CantoConVerso | 'ganaRonda';
+  /**
+   * El canto que hace el verso, o un remate al jugar una carta: 'ganaRonda' (la carta gana la
+   * ronda, "¡Tomá, para que te entretengas!") o 'tiraBrava' (abre la ronda con un ancho o un
+   * siete bravo: "Tomá, matá esa si podés").
+   */
+  canto: CantoConVerso | 'ganaRonda' | 'tiraBrava';
   texto: string;
   /** Si le habla a un hombre: la versión para una mujer, o null si no tiene (y entonces no se usa). */
   paraElla?: string | null;
   /** Solo tiene sentido en ciertas jugadas. */
-  condicion?: 'respondeTruco' | 'rivalJugoUnAs';
+  condicion?: 'respondeTruco' | 'respondeEnvido' | 'rivalJugoUnAs' | 'anchoDeEspada';
 }
 
 export const VERSOS: readonly Verso[] = [
   { id: 'sapo', canto: 'envido', texto: 'Una carrera corrieron el sapo y la comadreja, y el sapo, al aventajarla, le dijo envido en la oreja.' },
-  {
-    id: 'copa',
-    canto: 'envido',
-    texto: 'De oro es la copa, de oro es el licor, y en el medio de la mesa te canto envido, señor.',
-    paraElla: null,
-  },
   { id: 'flaco', canto: 'envido', texto: 'Vengo flaco de bolsillo pero gordo de coraje; te tiro un envido seco para ver si te da el traje.' },
   { id: 'presumido', canto: 'realEnvido', texto: 'Aunque suene presumido, yo te canto el real envido.' },
   {
@@ -226,15 +224,8 @@ export const VERSOS: readonly Verso[] = [
     texto: 'No te agrandes, compañero, que recién empieza el baile; con estas tres porquerías te canto falta envido al aire.',
     paraElla: 'No te agrandes, compañera, que recién empieza el baile; con estas tres porquerías te canto falta envido al aire.',
   },
-  { id: 'cuco', canto: 'faltaEnvidoYTruco', texto: 'Cuando era pequeño a mí me asustaba el cuco; ahora te asusto yo con falta envido y truco.' },
   { id: 'prepo', canto: 'truco', texto: 'No te asustes por la cara ni por cómo tiro el naipe; te canto truco de prepo y que Dios te acompañe.' },
   { id: 'lindas', canto: 'truco', texto: 'Tengo tres cartas tan lindas que parecen un dibujo; agarrate de la silla porque acá te canto truco.' },
-  {
-    id: 'durazno',
-    canto: 'retruco',
-    texto: 'Si te gustó el durazno, bancate la pelusa; quiero retruco, hermano, y no pongas excusa.',
-    paraElla: 'Si te gustó el durazno, bancate la pelusa; quiero retruco, hermana, y no pongas excusa.',
-  },
   {
     id: 'primero',
     canto: 'retruco',
@@ -252,8 +243,61 @@ export const VERSOS: readonly Verso[] = [
   },
   { id: 'piojo', canto: 'flor', texto: 'Por el río Paraná venía navegando un piojo, con un hachazo en el ojo y una flor en el ojal.' },
   { id: 'laburo', canto: 'flor', texto: 'Aquí me pongo a cantar porque no encuentro laburo; tengo tres tantos de flor y dos de truco seguro.' },
-  { id: 'ciego', canto: 'mazo', texto: 'Con esta mano de ciego no le gano ni a un pichón; me voy al mazo callado y me guardo el corazón.' },
   { id: 'toma', canto: 'ganaRonda', texto: '¡Tomá, para que te entretengas!' },
+
+  // --- Segunda tanda de Eric (pendiente de depurar: quedarse con las mejores) ---
+  {
+    id: 'misterio',
+    canto: 'flor',
+    texto: 'Tengo en la mano un misterio, tengo en el alma un dolor; no se me ponga tan serio, que en la mano tengo flor.',
+    paraElla: 'Tengo en la mano un misterio, tengo en el alma un dolor; no se me ponga tan seria, que en la mano tengo flor.',
+  },
+  { id: 'remanso', canto: 'flor', texto: 'En la estancia del remanso, a una vaca medio loca la seguía un toro manso con una flor en la boca.' },
+  { id: 'maceta', canto: 'flor', texto: 'Ayer pasé por tu casa y me tiraste con una flor; hoy cuando pase de nuevo: ¡sin maceta, por favor!' },
+  {
+    id: 'pino',
+    canto: 'envido',
+    condicion: 'respondeEnvido',
+    texto: 'En la puerta de mi casa tengo una planta de pino; si no tenés treinta y tres, no me cantes el envido.',
+  },
+  {
+    id: 'tero',
+    canto: 'envido',
+    condicion: 'respondeTruco',
+    texto: 'Por el río Paraná venía navegando un tero, y en el pico traía un cartel que decía: ¡envido primero!',
+  },
+  {
+    id: 'pejerrey',
+    canto: 'faltaEnvido',
+    texto: 'En el medio de la mar suspiraba un pejerrey, y en el suspiro decía: ¡falta envido, che, mi rey!',
+    paraElla: 'En el medio de la mar suspiraba un pejerrey, y en el suspiro decía: ¡falta envido, che, mi reina!',
+  },
+  {
+    id: 'sombras',
+    canto: 'truco',
+    texto: "A mí no me asustan sombras ni bultos que se menean; te canto el truco, paisano, pa' que veas cómo pelean.",
+    paraElla: "A mí no me asustan sombras ni bultos que se menean; te canto el truco, paisana, pa' que veas cómo pelean.",
+  },
+  {
+    id: 'relampagos',
+    canto: 'truco',
+    texto: "No me asustan los relámpagos ni el ruido de los carruajes; te canto el truco, paisano, pa' medirte el coraje.",
+    paraElla: "No me asustan los relámpagos ni el ruido de los carruajes; te canto el truco, paisana, pa' medirte el coraje.",
+  },
+  {
+    id: 'perro',
+    canto: 'truco',
+    texto: 'En el fondo de mi rancho tengo un perro muy astuto, que apenas ve buenas cartas empieza a ladrar: ¡truco!',
+  },
+  {
+    id: 'benteveo',
+    canto: 'truco',
+    texto: 'De allá vengo, de la sierra, donde canta el benteveo; te canto el truco, amigo, aunque me veas medio feo.',
+    paraElla: 'De allá vengo, de la sierra, donde canta el benteveo; te canto el truco, amiga, aunque me veas medio feo.',
+  },
+  { id: 'mata', canto: 'tiraBrava', texto: 'Tomá, matá esa si podés.' },
+  { id: 'suenos', canto: 'tiraBrava', texto: 'Con este no me ganás ni en sueños.' },
+  { id: 'patron', canto: 'tiraBrava', condicion: 'anchoDeEspada', texto: 'Ahí tenés el patrón de la mesa.' },
 ];
 
 export const archivoVerso = (id: string, paraElla: boolean): string => `verso-${id}${paraElla ? '-ella' : ''}`;
@@ -265,6 +309,10 @@ export interface ContextoVerso {
   respondeTruco: boolean;
   /** El otro ya jugó un 1 en esta mano. */
   rivalJugoUnAs: boolean;
+  /** El canto responde a un envido que cantó el otro (por ejemplo, envido sobre envido). */
+  respondeEnvido?: boolean;
+  /** La carta que se juega es el ancho de espada. */
+  anchoDeEspada?: boolean;
 }
 
 /** Los versos que se pueden decir para un canto en esta situación, con el texto que corresponde. */
@@ -274,6 +322,8 @@ export function versosPara(canto: Verso['canto'], ctx: ContextoVerso): { id: str
     if (v.canto !== canto) continue;
     if (v.condicion === 'respondeTruco' && !ctx.respondeTruco) continue;
     if (v.condicion === 'rivalJugoUnAs' && !ctx.rivalJugoUnAs) continue;
+    if (v.condicion === 'respondeEnvido' && !ctx.respondeEnvido) continue;
+    if (v.condicion === 'anchoDeEspada' && !ctx.anchoDeEspada) continue;
     const femenina = ctx.oyenteEsMujer && v.paraElla !== undefined;
     if (femenina && v.paraElla === null) continue;
     lista.push({ id: v.id, texto: femenina ? v.paraElla! : v.texto, archivo: archivoVerso(v.id, femenina) });

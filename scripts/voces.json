@@ -1,10 +1,10 @@
 {
-  "tanguero": { "voiceId": "", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3 },
-  "realeza": { "voiceId": "", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.45 },
-  "boxeador": { "voiceId": "", "estabilidad": 0.5, "parecido": 0.8, "estilo": 0.25 },
-  "boxeadora": { "voiceId": "", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3 },
-  "cajetilla": { "voiceId": "", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.45 },
-  "maestra": { "voiceId": "", "estabilidad": 0.55, "parecido": 0.8, "estilo": 0.25 },
-  "estibador": { "voiceId": "", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3 },
-  "cientifica": { "voiceId": "", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.4 }
+ "tanguero": {"voiceId": "dGjL92Li0y7ZUQ3MESQW", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3, "cantoFuerte": false},
+ "realeza": {"voiceId": "9rvdnhrYoXoUt4igKpBw", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.45, "cantoFuerte": true},
+ "boxeador": {"voiceId": "re0TIEv8CfCZJ9nnGeLn", "estabilidad": 0.5, "parecido": 0.8, "estilo": 0.25, "cantoFuerte": true},
+ "boxeadora": {"voiceId": "yFykvY9iSJewrANOC0cU", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3, "cantoFuerte": true},
+ "cajetilla": {"voiceId": "16UXUey4OpoKrC9IiRNt", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.45, "cantoFuerte": false},
+ "maestra": {"voiceId": "nAFxIJGj7iSTeltygOfB", "estabilidad": 0.55, "parecido": 0.8, "estilo": 0.25, "cantoFuerte": false},
+ "estibador": {"voiceId": "YmwwQQdY9i3i0hBWn1SD", "estabilidad": 0.45, "parecido": 0.8, "estilo": 0.3, "cantoFuerte": true},
+ "cientifica": {"voiceId": "p7AwDmKvTdoHTBuueGvP", "estabilidad": 0.4, "parecido": 0.8, "estilo": 0.4, "cantoFuerte": false}
 }

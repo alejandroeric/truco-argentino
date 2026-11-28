@@ -66,13 +66,22 @@ export function cantoConVerso(antes: Partido, accion: Accion): Verso['canto'] | 
   return null;
 }
 
-export function contextoVerso(antes: Partido, j: Jugador, oyenteEsMujer: boolean): ContextoVerso {
+export function contextoVerso(antes: Partido, j: Jugador, oyenteEsMujer: boolean, accion?: Accion): ContextoVerso {
   const m = antes.manoActual;
   return {
     oyenteEsMujer,
     respondeTruco: m.truco.pendiente !== null && m.truco.pendiente.cantor !== j,
     rivalJugoUnAs: m.rondas.some((r) => r.cartas[otro(j)]?.numero === 1),
+    respondeEnvido: m.envido.estado === 'pendiente' && m.envido.ultimoCantor !== j,
+    anchoDeEspada: accion?.tipo === 'jugarCarta' && accion.carta.numero === 1 && accion.carta.palo === 'espada',
   };
+}
+
+/** Abre la ronda con una carta brava (un ancho o un siete bravo): momento de "Tomá, matá esa si podés". */
+export function esTiraBrava(antes: Partido, j: Jugador, accion: Accion): boolean {
+  if (accion.tipo !== 'jugarCarta') return false;
+  const ronda = antes.manoActual.rondas[antes.manoActual.rondas.length - 1]!;
+  return ronda.cartas[otro(j)] === null && jerarquia(accion.carta) >= 11;
 }
 
 /** La jugada gana la ronda: la carta jugada cierra la ronda y la gana quien la jugó. */
@@ -161,9 +170,14 @@ export class Locutor {
 
   /** Para el rival: a veces canta con un verso. Nunca mira las cartas: solo la jugada y el azar. */
   versoDeLaIA(antes: Partido, j: Jugador, accion: Accion, oyenteEsMujer: boolean, despues?: Partido): Dicho | null {
-    const canto = despues && esCartaQueMata(antes, despues, j, accion) ? 'ganaRonda' : cantoConVerso(antes, accion);
+    const canto =
+      despues && esCartaQueMata(antes, despues, j, accion)
+        ? 'ganaRonda'
+        : esTiraBrava(antes, j, accion)
+          ? 'tiraBrava'
+          : cantoConVerso(antes, accion);
     if (!canto || this.azar() >= this.probVerso) return null;
-    const opciones = versosPara(canto, contextoVerso(antes, j, oyenteEsMujer)).filter((v) => !this.usadas.has(`verso-${v.id}`));
+    const opciones = versosPara(canto, contextoVerso(antes, j, oyenteEsMujer, accion)).filter((v) => !this.usadas.has(`verso-${v.id}`));
     if (opciones.length === 0) return null;
     const v = opciones[Math.floor(this.azar() * opciones.length)]!;
     this.usadas.add(`verso-${v.id}`);
@@ -174,7 +188,7 @@ export class Locutor {
   versosDisponibles(antes: Partido, j: Jugador, accion: Accion, oyenteEsMujer: boolean): { id: string; texto: string; archivo: string }[] {
     const canto = cantoConVerso(antes, accion);
     if (!canto) return [];
-    return versosPara(canto, contextoVerso(antes, j, oyenteEsMujer)).filter((v) => !this.usadas.has(`verso-${v.id}`));
+    return versosPara(canto, contextoVerso(antes, j, oyenteEsMujer, accion)).filter((v) => !this.usadas.has(`verso-${v.id}`));
   }
 
   marcarVerso(id: string): void {

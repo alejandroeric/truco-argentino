@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aplicarAccion, c, crearPartidoConCartas, type Accion, type Jugador, type Partido } from '../motor';
-import { cantoDeAccion, dichoDeAccion, Locutor, momentosDe } from './locutor';
+import { cantoDeAccion, contextoVerso, dichoDeAccion, esTiraBrava, Locutor, momentosDe } from './locutor';
+import { versosPara } from './guion';
 
 function hacer(p: Partido, j: Jugador, a: Accion): Partido {
   const r = aplicarAccion(p, j, a);
@@ -72,8 +73,32 @@ describe('locutor: qué se dice en la mesa', () => {
     const p = hacer(base(), 0, { tipo: 'cantarTruco' });
     const versos = loc.versosDisponibles(p, 1, { tipo: 'cantarTruco' }, true);
     expect(versos.map((v) => v.id)).toContain('primero'); // responde a un truco
-    expect(versos.find((v) => v.id === 'durazno')?.texto).toContain('hermana');
-    loc.marcarVerso('durazno');
-    expect(loc.versosDisponibles(p, 1, { tipo: 'cantarTruco' }, true).map((v) => v.id)).not.toContain('durazno');
+    expect(versos.find((v) => v.id === 'primero')?.texto).toContain('hermana');
+    loc.marcarVerso('primero');
+    expect(loc.versosDisponibles(p, 1, { tipo: 'cantarTruco' }, true).map((v) => v.id)).not.toContain('primero');
+  });
+
+  it('remates: abrir la ronda con un ancho o un siete bravo; "el patrón de la mesa" solo con el ancho de espada', () => {
+    const p = base(); // 0 tiene el 1 de espada y es mano
+    const ancho: Accion = { tipo: 'jugarCarta', carta: c(1, 'espada') };
+    const cuatro: Accion = { tipo: 'jugarCarta', carta: c(4, 'copa') };
+    expect(esTiraBrava(p, 0, ancho)).toBe(true);
+    expect(esTiraBrava(p, 0, cuatro)).toBe(false);
+    const conAncho = versosPara('tiraBrava', contextoVerso(p, 0, false, ancho)).map((v) => v.id);
+    expect(conAncho).toContain('patron');
+    const conSiete = versosPara('tiraBrava', contextoVerso(p, 0, false, { tipo: 'jugarCarta', carta: c(7, 'copa') })).map((v) => v.id);
+    expect(conSiete).not.toContain('patron');
+    expect(conSiete).toContain('mata');
+  });
+
+  it('el verso del pino es solo para subir un envido del otro; el del tero, para responder un truco', () => {
+    const p = base();
+    const sinCanto = versosPara('envido', contextoVerso(p, 0, false)).map((v) => v.id);
+    expect(sinCanto).not.toContain('pino');
+    expect(sinCanto).not.toContain('tero');
+    const conEnvido = hacer(p, 0, { tipo: 'cantarEnvido', canto: 'envido' });
+    expect(versosPara('envido', contextoVerso(conEnvido, 1, false)).map((v) => v.id)).toContain('pino');
+    const conTruco = hacer(p, 0, { tipo: 'cantarTruco' });
+    expect(versosPara('envido', contextoVerso(conTruco, 1, false)).map((v) => v.id)).toContain('tero');
   });
 });

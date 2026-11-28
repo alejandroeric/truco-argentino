@@ -20,14 +20,12 @@ describe('guion de voces', () => {
     expect(new Set(archivos).size).toBe(archivos.length);
   });
 
-  it('a una mujer se le dice el verso en femenino, y el que no tiene versión no se usa', () => {
-    const aEl = versosPara('envido', ctx).map((v) => v.id);
-    const aElla = versosPara('envido', { ...ctx, oyenteEsMujer: true }).map((v) => v.id);
-    expect(aEl).toContain('copa');
-    expect(aElla).not.toContain('copa');
-    const retruco = versosPara('retruco', { ...ctx, oyenteEsMujer: true });
-    expect(retruco.find((v) => v.id === 'durazno')?.texto).toContain('hermana');
-    expect(retruco.find((v) => v.id === 'durazno')?.archivo).toBe('verso-durazno-ella');
+  it('a una mujer se le dice el verso en femenino', () => {
+    const aEl = versosPara('faltaEnvido', ctx).find((v) => v.id === 'agrandes');
+    const aElla = versosPara('faltaEnvido', { ...ctx, oyenteEsMujer: true }).find((v) => v.id === 'agrandes');
+    expect(aEl?.texto).toContain('compañero');
+    expect(aElla?.texto).toContain('compañera');
+    expect(aElla?.archivo).toBe('verso-agrandes-ella');
   });
 
   it('los versos con condición solo salen cuando la jugada la cumple', () => {
