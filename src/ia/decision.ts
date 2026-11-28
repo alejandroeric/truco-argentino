@@ -2,6 +2,8 @@
 // Combina: deducción de las cartas del rival, fuerza de su mano, valor de los puntos según
 // el marcador, el perfil del rival, su propia imagen y su personalidad.
 import {
+  crearMazo,
+  idCarta,
   jerarquia,
   mismaAccion,
   otro,
@@ -335,10 +337,13 @@ export class JugadorIA {
     const base = this.U(ctx, 0, 0);
     const conValor = cantos.map((a) => ({ accion: a, valor: this.evCantarEnvido(ctx, [a.canto]), esCanto: true }));
     const mejorCanto = conValor.reduce((m, o) => (o.valor > m.valor ? o : m));
-    // Por cálculo canta solo si le conviene claramente (al menos medio punto): cuando cantar y
-    // callarse dan casi lo mismo, se calla. Cantar con poco es mentir, y eso va por su camino
-    // (abajo), según la personalidad, no por un empate de cuentas.
-    const medioPunto = 0.5 * Math.abs(this.U(ctx, 1, 0) - base);
+    // Por cálculo canta solo si le conviene claramente (hasta medio punto, según cuánto arriesga
+    // si le quieren): cuando cantar y callarse dan casi lo mismo, se calla. Cantar con poco es
+    // mentir, y eso va por su camino (abajo), según la personalidad, no por un empate de cuentas.
+    // El Taita no lleva margen (como en el truco): su fuerza es aprovechar hasta la ventaja más chica.
+    const conMargen = this.hab.mentira !== 'sinPatron';
+    const riesgoSiQuiere = 1 - this.respuestaAlEnvido(ctx, [(mejorCanto.accion as Extract<Accion, { tipo: 'cantarEnvido' }>).canto]).pGanoSiQuiere;
+    const medioPunto = conMargen ? 0.5 * Math.abs(this.U(ctx, 1, 0) - base) * riesgoSiQuiere : 0;
     if (mejorCanto.valor >= base + medioPunto) {
       const opciones: Opcion[] = [{ accion: { tipo: 'jugarCarta', carta: v.misCartas[0]! }, valor: base + medioPunto }, mejorCanto];
       const elegida = this.elegir(opciones, `calculó ${pct(ctx.pEnvido)} de ganar el envido`);
@@ -435,8 +440,34 @@ export class JugadorIA {
 
   // --- Truco ----------------------------------------------------------------
 
+  /**
+   * Si el rival ya tiró su última carta en la ronda que define, él sabe cuánto vale: ¿qué tan
+   * probable es, DESDE LO QUE ÉL SABE, que la carta de la IA le gane? Con el ancho de espada es
+   * cero: sabe que gana, nunca se achica y no hay farol posible. Devuelve null en otro caso.
+   */
+  private miedoDelRival(ctx: Contexto): number | null {
+    const { v, est, el } = ctx;
+    if (!esRondaDefinitoria(est) || est.mesaEl < 0 || v.cartasEnManoDelRival > 0) return null;
+    // Lo que el rival no vio: todo menos las cartas que ya están en la mesa (las suyas incluidas).
+    const vistas = new Set<string>();
+    for (const r of v.rondas) for (const c of r.cartas) if (c) vistas.add(idCarta(c));
+    for (const c of v.mostradas[el]) vistas.add(idCarta(c));
+    const noVistas = crearMazo().filter((c) => !vistas.has(idCarta(c)));
+    if (noVistas.length === 0) return null;
+    return noVistas.filter((c) => jerarquia(c) > est.mesaEl).length / noVistas.length;
+  }
+
+  /** Cuánto sirve mentir ahora: 1 si el rival no sabe qué tiene, 0 si sabe que gana. */
+  private credibilidad(ctx: Contexto): number {
+    const miedo = this.miedoDelRival(ctx);
+    return miedo === null ? 1 : Math.min(1, 1.5 * miedo);
+  }
+
   /** Probabilidad de que el rival no quiera un truco: según qué tan flojo lo creemos. */
   private pRivalNoQuiereTruco(ctx: Contexto): number {
+    // Con su carta ya en la mesa, se achica según el miedo que puede tener, no según su mano.
+    const miedo = this.miedoDelRival(ctx);
+    if (miedo !== null) return 0.9 * miedo;
     let flojas = 0;
     for (const m of ctx.cre.manos) if (m.potencia < 17) flojas += m.peso;
     const p = ctx.cre.total > 0 ? flojas / ctx.cre.total : 0.4;
@@ -484,13 +515,25 @@ export class JugadorIA {
     const actual = valorTruco(v.truco.nivel);
     const siguiente = valorTruco((v.truco.nivel + 1) as 1 | 2 | 3);
     const pNo = this.pRivalNoQuiereTruco(ctx);
-    const evCantar = pNo * this.U(ctx, actual, 0) + (1 - pNo) * this.evTruco(ctx, siguiente, this.pTrucoSiQuiere(ctx));
+    const pSiQuiere = this.pTrucoSiQuiere(ctx);
+    const evCantar = pNo * this.U(ctx, actual, 0) + (1 - pNo) * this.evTruco(ctx, siguiente, pSiQuiere);
     const evCallar = this.evTruco(ctx, actual);
     // Jugada de engaño (mano floja) y nivel "sin patrón": el cálculo define la probabilidad
     // de cantar, nunca la decisión fija, para que no se le pueda leer el juego.
+    // Canchero, con la ronda que define perdida: la cuenta diría "mentí siempre" (si va a perder
+    // igual, no arriesga nada) y se le leería. Miente según su tendencia y si el farol tiene sentido.
+    if (ctx.pTruco < 0.45 && this.hab.mentira === 'criterio' && esRondaDefinitoria(est)) {
+      const permite = !leDaElChico(ctx.marcador, siguiente);
+      if (permite && this.azar() < this.probMentira(ctx, 'truco') * this.credibilidad(ctx)) {
+        this.ultimaRazon = 'miente con el truco en la ronda que define';
+        return { tipo: 'cantarTruco' };
+      }
+      this.ultimaRazon = 'no mintió esta vez';
+      return null;
+    }
     if (ctx.pTruco < 0.45 && this.hab.mentira === 'sinPatron') {
       const marcadorPermite = !leDaElChico(ctx.marcador, siguiente);
-      const p = this.probMixta(ctx, evCantar - evCallar);
+      const p = this.probMixta(ctx, evCantar - evCallar) * this.credibilidad(ctx);
       if (marcadorPermite && this.azar() < p) {
         this.ultimaRazon = `engaño con el truco (prob ${p.toFixed(2)})`;
         return { tipo: 'cantarTruco' };
@@ -499,9 +542,12 @@ export class JugadorIA {
       return null;
     }
 
-    // Como en el envido: por cálculo canta solo si le conviene claramente (medio punto). Con un
-    // empate de cuentas se calla; el truco con poco va por el camino de la mentira (abajo).
-    const medioPunto = 0.5 * Math.abs(this.U(ctx, 1, 0) - this.U(ctx, 0, 0));
+    // Como en el envido: si cantar arriesga algo, canta por cálculo solo si le conviene claramente
+    // (hasta medio punto, según cuánto arriesga). Con la mano ganada no arriesga nada: canta.
+    // El Taita no lleva este margen (ni en el envido): su fuerza es aprovechar hasta la ventaja más
+    // chica (con el margen, en el torneo le ganaba al Canchero cerca del 50%; sin él, el 56%).
+    const conMargen = this.hab.mentira !== 'sinPatron';
+    const medioPunto = conMargen ? 0.5 * Math.abs(this.U(ctx, 1, 0) - this.U(ctx, 0, 0)) * (1 - pSiQuiere) : 0;
     const opciones: Opcion[] = [
       { accion: { tipo: 'cantarTruco' }, valor: evCantar, esCanto: true },
       { accion: { tipo: 'jugarCarta', carta: v.misCartas[0]! }, valor: evCallar + medioPunto },
@@ -522,7 +568,7 @@ export class JugadorIA {
 
     // Mentir con el truco: si es creíble y el marcador lo permite.
     const marcadorPermite = this.hab.mentira === 'obvia' || !leDaElChico(ctx.marcador, siguiente);
-    if (ctx.pTruco < 0.45 && marcadorPermite && this.azar() < this.probMentira(ctx, 'truco')) {
+    if (ctx.pTruco < 0.45 && marcadorPermite && this.azar() < this.probMentira(ctx, 'truco') * this.credibilidad(ctx)) {
       this.ultimaRazon = 'miente con el truco';
       return { tipo: 'cantarTruco' };
     }
@@ -598,9 +644,14 @@ export class JugadorIA {
         if (miEnvido >= 32 && puede(canto('faltaEnvido'))) return canto('faltaEnvido');
         if (miEnvido >= 30 && puede(canto('realEnvido'))) return canto('realEnvido');
         if (miEnvido >= 27 && puede(ENVIDO)) return ENVIDO;
-        if (puede({ tipo: 'cantarTruco' }) && !(esRondaDefinitoria(est) && est.mesaEl === 1)) {
+        const cortesia = esRondaDefinitoria(est) && est.mesaEl === 1; // no se le canta a un 4 (5.9)
+        // Lógica pura: si gana seguro, canta (no arriesga nada y puede sumar).
+        if (puede({ tipo: 'cantarTruco' }) && !cortesia && ctx.pTruco >= 0.999) return { tipo: 'cantarTruco' };
+        if (puede({ tipo: 'cantarTruco' }) && !cortesia) {
           const ganePrimera = est.res[0] === 0;
-          if (potencia(v.misCartas) >= 21 || (ganePrimera && this.azar() < 0.9)) return { tipo: 'cantarTruco' };
+          // Ni el principiante le miente a quien ya sabe que gana (por ejemplo, con el ancho en la mesa).
+          const mentiraPosible = this.credibilidad(ctx) > 0;
+          if (potencia(v.misCartas) >= 21 || (ganePrimera && mentiraPosible && this.azar() < 0.9)) return { tipo: 'cantarTruco' };
         }
         return this.cartaDePrincipiante(ctx);
       }

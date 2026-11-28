@@ -500,6 +500,99 @@ describe('uno a uno y tercera parda: gana quien ganó primera', () => {
   });
 });
 
+describe('con la mano ganada', () => {
+  it('uno a uno, vos tirás primero en tercera y la IA tiene con qué matar: canta truco (no hay riesgo)', () => {
+    // Vos (0) sos mano. Primera la gana la IA, segunda vos; en tercera tirás un 5 de copa.
+    // A la IA le queda un 3: gana seguro, así que cantar truco solo puede sumar.
+    const cuenta: string[] = [];
+    for (const dif of NIVELES) {
+      let canta = 0;
+      for (let i = 0; i < 20; i++) {
+        const p = escenario([c(4, 'copa'), c(1, 'espada'), c(5, 'copa')], [c(7, 'oro'), c(5, 'basto'), c(3, 'oro')], [
+          [0, { tipo: 'jugarCarta', carta: c(4, 'copa') }],
+          [IA, { tipo: 'jugarCarta', carta: c(7, 'oro') }],
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+          [0, { tipo: 'jugarCarta', carta: c(1, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(5, 'copa') }],
+        ]);
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        if (ia.decidir(vistaDelJugador(p, IA)).tipo === 'cantarTruco') canta++;
+      }
+      cuenta.push(`${dif} ${canta}/20`);
+    }
+    expect(cuenta.join(', ')).toBe('dominguero 20/20, canchero 20/20, taita 20/20');
+  });
+
+  it('con el truco ya querido y la palabra en su mano, si gana seguro sube a retruco', () => {
+    const cuenta: string[] = [];
+    for (const dif of NIVELES) {
+      let sube = 0;
+      for (let i = 0; i < 20; i++) {
+        const p = escenario([c(4, 'copa'), c(1, 'espada'), c(5, 'copa')], [c(7, 'oro'), c(5, 'basto'), c(3, 'oro')], [
+          [0, { tipo: 'jugarCarta', carta: c(4, 'copa') }],
+          [IA, { tipo: 'jugarCarta', carta: c(7, 'oro') }],
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+          [0, { tipo: 'cantarTruco' }],
+          [IA, { tipo: 'quiero' }],
+          [0, { tipo: 'jugarCarta', carta: c(1, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(5, 'copa') }],
+        ]);
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        if (ia.decidir(vistaDelJugador(p, IA)).tipo === 'cantarTruco') sube++;
+      }
+      cuenta.push(`${dif} ${sube}/20`);
+    }
+    expect(cuenta.join(', ')).toBe('dominguero 20/20, canchero 20/20, taita 20/20');
+  });
+});
+
+describe('farol sin sentido', () => {
+  it('uno a uno, tirás el ancho de espada en tercera: la IA no retruca (sabés que ganás, no hay farol posible)', () => {
+    const cuenta: string[] = [];
+    for (const dif of NIVELES) {
+      let sube = 0;
+      for (let i = 0; i < 40; i++) {
+        // Vos (0) sos mano. Primera la gana la IA; le cantás truco y quiere (la palabra queda en
+        // su mano); segunda la ganás vos y en tercera tirás el ancho de espada.
+        const p = escenario([c(4, 'copa'), c(3, 'espada'), c(1, 'espada')], [c(7, 'oro'), c(5, 'basto'), c(6, 'oro')], [
+          [0, { tipo: 'jugarCarta', carta: c(4, 'copa') }],
+          [IA, { tipo: 'jugarCarta', carta: c(7, 'oro') }],
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+          [0, { tipo: 'cantarTruco' }],
+          [IA, { tipo: 'quiero' }],
+          [0, { tipo: 'jugarCarta', carta: c(3, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(1, 'espada') }],
+        ]);
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        if (ia.decidir(vistaDelJugador(p, IA)).tipo === 'cantarTruco') sube++;
+      }
+      cuenta.push(`${dif} ${sube}/40`);
+    }
+    expect(cuenta.join(', ')).toBe('dominguero 0/40, canchero 0/40, taita 0/40');
+  });
+
+  it('si tirás una carta que se puede matar (un 6), el farol sigue siendo posible', () => {
+    for (const dif of ['canchero', 'taita'] as Dificultad[]) {
+      let sube = 0;
+      for (let i = 0; i < 40; i++) {
+        const p = escenario([c(4, 'copa'), c(3, 'espada'), c(6, 'copa')], [c(7, 'oro'), c(5, 'basto'), c(4, 'oro')], [
+          [0, { tipo: 'jugarCarta', carta: c(4, 'copa') }],
+          [IA, { tipo: 'jugarCarta', carta: c(7, 'oro') }],
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+          [0, { tipo: 'cantarTruco' }],
+          [IA, { tipo: 'quiero' }],
+          [0, { tipo: 'jugarCarta', carta: c(3, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(6, 'copa') }],
+        ]);
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        if (ia.decidir(vistaDelJugador(p, IA)).tipo === 'cantarTruco') sube++;
+      }
+      expect(sube, dif).toBeGreaterThan(0);
+      expect(sube, dif).toBeLessThan(40);
+    }
+  });
+});
+
 describe('después de una parda', () => {
   it('si empieza la segunda, juega su carta más alta: ahí se define la mano (los tres niveles)', () => {
     for (const dif of NIVELES) {
