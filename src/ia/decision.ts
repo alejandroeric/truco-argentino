@@ -137,8 +137,12 @@ export class JugadorIA {
     const soyMano = v.jugadorMano === yo;
     const miEnvido = puntosDeEnvido(v.misCartasIniciales);
     const pEnvido = probEnvido(cre, (e) => miEnvido > e || (miEnvido === e && soyMano));
-    let pTruco = v.misCartas.length > 0 ? probGanarTruco(est, cre) : 0.5;
-    if (this.memoria.picado > 0) pTruco = Math.min(1, pTruco + (this.hab.picarse === 'real' ? 0.15 : 0.08));
+    // También con su última carta ya en la mesa: ahí el resultado depende solo de la carta del rival,
+    // y la cuenta lo sabe (antes usaba un 50% fijo y quería un truco que tenía perdido).
+    let pTruco = v.misCartas.length > 0 || est.mesaYo >= 0 ? probGanarTruco(est, cre) : 0.5;
+    // Picado arriesga de más, pero no se engaña con lo que ya está decidido (ganada o perdida).
+    const decidida = pTruco <= 0.001 || pTruco >= 0.999;
+    if (this.memoria.picado > 0 && !decidida) pTruco = Math.min(1, pTruco + (this.hab.picarse === 'real' ? 0.15 : 0.08));
     return {
       v,
       yo,
@@ -588,7 +592,9 @@ export class JugadorIA {
       this.ultimaRazon = 'quiere si tiene algo';
       return ctx.pTruco > 0.3 ? { tipo: 'quiero' } : { tipo: 'noQuiero' };
     }
-    if (this.azar() < this.hab.errores) {
+    // Sin errores a propósito cuando la mano ya está decidida: ahí no hay nada que dudar.
+    const decidida = ctx.pTruco <= 0.001 || ctx.pTruco >= 0.999;
+    if (!decidida && this.azar() < this.hab.errores) {
       this.ultimaRazon = 'error a propósito';
       return this.azar() < 0.5 ? { tipo: 'quiero' } : { tipo: 'noQuiero' };
     }

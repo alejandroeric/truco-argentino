@@ -593,6 +593,42 @@ describe('farol sin sentido', () => {
   });
 });
 
+describe('con su última carta ya en la mesa', () => {
+  // Vos (0) sos mano. Primera la ganás vos, segunda la IA; la IA abre la tercera con su última carta
+  // y vos le cantás truco antes de tirar la tuya.
+  function tercera(ultimaDeLaIA: Carta, deLaIA: [Carta, Carta]): Partido {
+    return escenario([c(3, 'espada'), c(5, 'copa'), c(6, 'oro')], [deLaIA[0], deLaIA[1], ultimaDeLaIA], [
+      [0, { tipo: 'jugarCarta', carta: c(3, 'espada') }],
+      [IA, { tipo: 'jugarCarta', carta: deLaIA[0] }],
+      [0, { tipo: 'jugarCarta', carta: c(5, 'copa') }],
+      [IA, { tipo: 'jugarCarta', carta: deLaIA[1] }],
+      [IA, { tipo: 'jugarCarta', carta: ultimaDeLaIA }],
+      [0, { tipo: 'cantarTruco' }],
+    ]);
+  }
+
+  it('si tiró un 4 y vos ganaste primera, sabe que perdió: no quiere el truco (los tres niveles)', () => {
+    const p = tercera(c(4, 'basto'), [c(2, 'oro'), c(7, 'copa')]);
+    for (const dif of NIVELES) {
+      for (let i = 0; i < 20; i++) {
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        if (i % 2) ia.memoria = { ...ia.memoria, picado: 2 }; // ni picado se engaña
+        expect(ia.decidir(vistaDelJugador(p, IA)).tipo, `${dif}, semilla ${i}`).toBe('noQuiero');
+      }
+    }
+  });
+
+  it('si tiró el ancho de espada, sabe que ganó: nunca dice que no', () => {
+    const p = tercera(c(1, 'espada'), [c(2, 'oro'), c(7, 'copa')]);
+    for (const dif of NIVELES) {
+      for (let i = 0; i < 20; i++) {
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        expect(['quiero', 'cantarTruco'], `${dif}, semilla ${i}`).toContain(ia.decidir(vistaDelJugador(p, IA)).tipo);
+      }
+    }
+  });
+});
+
 describe('después de una parda', () => {
   it('si empieza la segunda, juega su carta más alta: ahí se define la mano (los tres niveles)', () => {
     for (const dif of NIVELES) {
