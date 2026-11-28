@@ -54,13 +54,14 @@ function motivoDelTruco(r: ResumenMano): string {
     case 'rondas':
       return 'por las rondas';
     case 'noQuieroTruco':
-      return perdedor === 0 ? 'no quisiste el truco' : 'el rival no quiso el truco';
+      return perdedor === 0 ? 'no quisiste el truco' : 'no quiso el truco';
     case 'mazo':
-      return perdedor === 0 ? 'te fuiste al mazo' : 'el rival se fue al mazo';
+      return perdedor === 0 ? 'te fuiste al mazo' : 'se fue al mazo';
   }
 }
 
-export function lineasDelResumen(r: ResumenMano): string[] {
+export function lineasDelResumen(r: ResumenMano, nombreRival = 'Rival'): string[] {
+  const NOMBRE: Record<Jugador, string> = { 0: 'Vos', 1: nombreRival };
   const lineas: string[] = [];
   if (r.flor) {
     const modo = r.flor.querida ? 'querida' : 'sin respuesta o achicada';
@@ -84,7 +85,7 @@ export function lineasDelResumen(r: ResumenMano): string[] {
       `Sanción al mostrar: ${NOMBRE[r.sancionAlMostrar.jugador]} dijo ${r.sancionAlMostrar.declarado} de envido y las cartas no lo justifican. Pierde sus puntos de la mano.`,
     );
   }
-  lineas.push(`Se anotan: Vos +${r.anotados[0]}, Rival +${r.anotados[1]}`);
+  lineas.push(`Se anotan: Vos +${r.anotados[0]}, ${nombreRival} +${r.anotados[1]}`);
   if (r.chicoGanadoPor !== null) lineas.push(`¡${NOMBRE[r.chicoGanadoPor]} ${r.chicoGanadoPor === 0 ? 'ganaste' : 'ganó'} el chico!`);
   return lineas;
 }

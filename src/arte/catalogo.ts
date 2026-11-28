@@ -48,6 +48,17 @@ export const LOGOS = {
   interno: { src: '/arte/logos/logo-interno-320.webp', srcset: '/arte/logos/logo-interno-320.webp 320w, /arte/logos/logo-interno-640.webp 640w' },
 } as const;
 
+/** Naipes de Eric (arte/naipes): uno por carta, en tres tamaños. */
+export const ANCHOS_NAIPE = [160, 320, 630] as const;
+
+export function urlNaipe(carta: { numero: number; palo: string }, ancho: (typeof ANCHOS_NAIPE)[number]): string {
+  return `/arte/naipes/${carta.numero}-${carta.palo}-${ancho}.webp`;
+}
+
+export function srcsetNaipe(carta: { numero: number; palo: string }): string {
+  return ANCHOS_NAIPE.map((a) => `${urlNaipe(carta, a)} ${a}w`).join(', ');
+}
+
 /** Reversos de las cartas, dibujados por Eric (arte/reversos). */
 export type IdReverso = 'reverso3' | 'reverso4' | 'reverso5' | 'reverso6';
 

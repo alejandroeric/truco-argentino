@@ -107,6 +107,7 @@ export function App() {
           config={pantalla.config}
           configIA={{ dificultad: pantalla.dificultad, personalidad: pantalla.rival.personalidad }}
           rival={pantalla.rival}
+          reverso={perfil.reverso}
           onTerminar={(gane) => actualizar(registrarResultado(datos, perfil.id, pantalla.dificultad, gane))}
           onSalir={() => irA({ tipo: 'menu' })}
         />

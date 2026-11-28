@@ -1,90 +1,459 @@
-/* Mesa de prueba: estilos limitados a .mesa. Se rediseña en la etapa 3b. */
-.mesa {
-  max-width: 720px;
-  margin: 0 auto;
-  min-height: 100dvh;
-  padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
-  background: var(--pano);
-}
-.mesa button {
-  font: inherit;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  border: 1px solid #222;
-  background: #f4f4f4;
-  color: #111;
-  cursor: pointer;
-}
-.mesa button:disabled { opacity: 0.45; cursor: default; }
-.mesa button.principal { background: var(--amarillo); font-weight: 700; }
-.mesa button.mazo { background: #c9c9c9; }
-.mesa button.sugerido { outline: 3px solid var(--amarillo); font-weight: 700; }
-.mesa .nota { font-size: 0.9rem; color: #cfe3d6; }
-.mesa h2 { text-shadow: none; }
-.cara-rival { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.8rem; margin-right: 6px; }
+/* La mesa (DISENO.md 6.4). El paño es el escenario; lo de afuera es cartel fileteado. */
 
-.marcador {
+.mesa {
+  position: relative;
+  max-width: 520px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* Lámpara cálida sobre el centro, paño verde y bordes en penumbra */
+  background:
+    radial-gradient(ellipse 85% 50% at 50% 46%, rgb(255 214 140 / 0.14), transparent 70%),
+    radial-gradient(ellipse at 50% 45%, #2a6447 0%, var(--pano) 48%, #0a1f14 100%);
+  box-shadow:
+    inset 0 0 0 5px var(--madera),
+    inset 0 0 70px 25px rgb(0 0 0 / 0.55);
+  overflow-x: hidden;
+}
+/* Textura de paño: ruido muy sutil */
+.mesa::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23r)'/%3E%3C/svg%3E");
+}
+.mesa > * {
+  position: relative;
+}
+
+/* --- Cabecera: rival y anotador --- */
+.cabecera-mesa {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+  background: rgb(13 12 11 / 0.92);
+  border-bottom: 3px solid var(--amarillo);
+  box-shadow: 0 3px 0 var(--rojo);
+  z-index: 2;
+}
+.rival-cara {
+  display: flex;
   align-items: center;
   gap: 8px;
-  background: #143424;
-  padding: 8px;
-  border-radius: 6px;
 }
-.tanteador { display: flex; flex-direction: column; align-items: center; }
-.tanteador .puntos { font-size: 2rem; font-weight: 700; line-height: 1; }
-.tanteador .chicos, .marcador .info { font-size: 0.8rem; text-align: center; color: #cfe3d6; }
+.rival-cara .retrato {
+  width: 52px;
+  flex: none;
+}
+.rival-cara p {
+  margin: 0;
+}
+.rival-cara .apodo {
+  font-family: var(--fuente-cartel);
+  color: var(--amarillo);
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+.rival-cara .detalle {
+  font-size: 0.78rem;
+  color: var(--hueso-tenue);
+}
+.rival-cara.pensando .detalle {
+  color: var(--celeste);
+}
+.rival-cara.pensando .retrato {
+  border-color: var(--celeste);
+  animation: pensar 1.2s ease-in-out infinite alternate;
+}
+@keyframes pensar {
+  to {
+    box-shadow: 0 0 0 4px rgb(141 192 236 / 0.35);
+  }
+}
 
-.rival { display: flex; gap: 6px; justify-content: center; align-items: center; min-height: 80px; margin: 10px 0; flex-wrap: wrap; }
-.mostradas { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 0.9rem; }
+.anotador {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+}
+.fosforos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fosforos .quien {
+  font-size: 0.72rem;
+  color: var(--hueso-tenue);
+  max-width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fosforos .cuadros {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.fosforos .raya {
+  width: 2px;
+  height: 15px;
+  margin: 0 2px;
+  background: var(--rojo-texto);
+}
+.fosforos .numero {
+  width: 20px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.cuadrado .palito {
+  stroke: #ead2a0;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.cuadrado .cabeza {
+  fill: #c8352b;
+}
+.cuadrado .vacio {
+  stroke: rgb(243 234 216 / 0.1);
+  stroke-width: 1;
+}
+.anotador .chicos {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  color: var(--hueso-tenue);
+}
 
-.rondas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.ronda { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #2a6146; border-radius: 6px; padding: 6px 2px; }
-.ronda .titulo, .ronda .resultado { font-size: 0.75rem; min-height: 1em; }
+/* --- Cartas del rival (boca abajo, en abanico) --- */
+.mano-rival {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+  min-height: 82px;
+}
+.mano-rival .reverso {
+  width: 46px;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.55);
+  border-radius: 5px;
+}
+.mano-rival .reverso + .reverso {
+  margin-left: -12px;
+}
+.mano-rival .reverso:nth-child(1) {
+  transform: rotate(-7deg) translateY(3px);
+}
+.mano-rival .reverso:nth-child(3) {
+  transform: rotate(7deg) translateY(3px);
+}
 
-.estado { text-align: center; font-weight: 700; min-height: 1.4em; margin: 12px 0; }
-
-.carta {
-  width: 64px;
-  height: 92px;
-  border-radius: 6px;
-  background: #fff;
-  color: #111;
-  border: 1px solid #333;
+/* --- El paño: las tres rondas --- */
+.pano {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 250px;
+}
+.pano .luz {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgb(255 222 160 / 0.08), transparent 60%);
+}
+.ronda {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
 }
-.carta.chica { width: 46px; height: 66px; }
-.carta .numero { font-size: 1.6rem; font-weight: 700; }
-.carta.chica .numero { font-size: 1.1rem; }
-.carta .palo { font-size: 0.75rem; }
-.carta.chica .palo { font-size: 0.6rem; }
-.carta.espada { color: #1d3f8a; }
-.carta.basto { color: #1d6b2a; }
-.carta.oro { color: #8a6a00; }
-.carta.copa { color: #a3122b; }
-.carta.dorso { background: repeating-linear-gradient(45deg, #7b1f2b, #7b1f2b 6px, #5c1720 6px, #5c1720 12px); }
-.carta.vacia { width: 46px; height: 66px; background: transparent; border: 1px dashed #8fb39f; }
+.ronda .titulo {
+  font-size: 0.72rem;
+  color: var(--hueso-tenue);
+}
+.hueco {
+  width: 62px;
+  aspect-ratio: 630 / 950;
+  border-radius: 6px;
+}
+.hueco.vacio {
+  border: 1.5px dashed rgb(243 234 216 / 0.22);
+}
+.naipe {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.55);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hueco.gana .naipe {
+  box-shadow:
+    0 0 0 2px var(--amarillo),
+    0 4px 12px rgb(0 0 0 / 0.6);
+}
+.ronda .resultado {
+  min-height: 1.1em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--amarillo);
+}
 
-.mis-cartas { display: flex; gap: 10px; justify-content: center; margin: 12px 0 4px; }
-.carta-boton { padding: 0; background: none; border: none; }
-.carta-boton:not(:disabled) .carta { box-shadow: 0 0 0 3px #ffd54a; }
+/* Cartel del canto, en el centro del paño */
+.cartel-canto {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  translate: -50% -50%;
+  min-width: 60%;
+  padding: 10px 22px 14px;
+  text-align: center;
+  background: var(--negro);
+  border: 3px solid var(--amarillo);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 3px var(--negro),
+    inset 0 0 0 5px var(--rojo),
+    0 12px 30px rgb(0 0 0 / 0.7);
+  animation: aparecer 0.22s ease-out;
+}
+.cartel-canto.suyo {
+  border-color: var(--celeste);
+}
+.cartel-canto .quien {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--hueso-tenue);
+}
+.cartel-canto .texto {
+  font-family: var(--fuente-cartel);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--amarillo);
+  text-shadow: 2px 2px 0 #7a1c16;
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
 
-.cantos { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.declarar .numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.estado {
+  margin: 4px 14px;
+  min-height: 1.4em;
+  text-align: center;
+  font-weight: 600;
+}
+.estado.espera {
+  color: var(--celeste);
+}
 
-.resumen { background: #f4f4f4; color: #111; border-radius: 6px; padding: 8px 12px 12px; margin: 10px 0; }
-.resumen h2 { font-size: 1rem; margin: 4px 0; }
-.resumen ul { padding-left: 18px; margin: 6px 0 10px; }
-.resumen .final { font-weight: 700; font-size: 1.1rem; }
+/* --- Tu mano --- */
+.mi-mano {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 10px 4px;
+}
+.carta-mia {
+  width: 104px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  transition: transform 0.15s ease-out;
+}
+.carta-mia .naipe {
+  border-radius: 8px;
+}
+.carta-mia:nth-child(1):not(:only-child) {
+  transform: rotate(-4deg) translateY(6px);
+}
+.carta-mia:nth-child(3) {
+  transform: rotate(4deg) translateY(6px);
+}
+.carta-mia:not(:disabled) .naipe {
+  box-shadow:
+    0 0 0 3px var(--amarillo),
+    0 8px 16px rgb(0 0 0 / 0.6);
+}
+.carta-mia:not(:disabled):hover,
+.carta-mia:not(:disabled):focus-visible {
+  transform: translateY(-8px);
+}
+.carta-mia:disabled {
+  cursor: default;
+}
+.carta-mia:disabled .naipe {
+  filter: brightness(0.88);
+}
 
-.pensamientos { margin: 6px 0 10px; font-size: 0.9rem; }
-.pensamientos summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.historial h2 { font-size: 0.9rem; margin: 16px 0 4px; }
-.historial ol { margin: 0; padding-left: 18px; font-size: 0.85rem; color: #cfe3d6; }
-.salir { margin-top: 16px; }
+/* --- Cantos --- */
+.acciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+  padding: 8px 12px 4px;
+}
+.acciones .boton {
+  min-height: 48px;
+  padding: 6px 8px;
+  font-size: 0.95rem;
+}
+
+/* --- Pie --- */
+.pie-mesa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 4px 14px max(10px, env(safe-area-inset-bottom));
+  font-size: 0.85rem;
+}
+.pie-mesa .nota {
+  margin: 0;
+}
+.historial summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--celeste);
+  cursor: pointer;
+}
+.historial ol {
+  max-height: 130px;
+  overflow: auto;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  color: var(--hueso-tenue);
+}
+.confirmar-salida {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* --- Hojas que suben desde abajo (envido, resumen) --- */
+.hoja {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  max-width: 520px;
+  max-height: 80dvh;
+  margin: 0 auto;
+  overflow: auto;
+  padding: 18px 18px max(18px, env(safe-area-inset-bottom));
+  background: var(--negro);
+  border-top: 3px solid var(--amarillo);
+  border-radius: 18px 18px 0 0;
+  box-shadow:
+    0 -3px 0 var(--rojo),
+    0 -24px 40px rgb(0 0 0 / 0.65);
+  animation: subir 0.25s ease-out;
+}
+@keyframes subir {
+  from {
+    translate: 0 30%;
+    opacity: 0;
+  }
+}
+.hoja ul {
+  padding-left: 18px;
+  margin: 0 0 12px;
+}
+.hoja li {
+  margin-bottom: 4px;
+}
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+}
+.numeros .numero {
+  min-height: 48px;
+  border: 2px solid #4a443c;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hueso);
+  font-variant-numeric: tabular-nums;
+}
+.numeros .numero.sugerido {
+  border-color: var(--amarillo);
+  background: rgb(242 181 58 / 0.15);
+  font-weight: 700;
+}
+.mostradas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.mostradas .cartas {
+  display: flex;
+  gap: 6px;
+}
+.mostradas .naipe {
+  width: 52px;
+}
+.pensamientos {
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+.pensamientos summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--celeste);
+  cursor: pointer;
+}
+.botones-hoja {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rival-cara.pensando .retrato,
+  .cartel-canto,
+  .hoja {
+    animation: none;
+  }
+  .carta-mia {
+    transition: none;
+  }
+}
+
+/* Pantallas bajas (notebook con ventana chica, celular en horizontal): todo un poco más compacto
+   para que los cantos entren sin hacer scroll. */
+@media (max-height: 820px) and (min-width: 500px), (max-height: 700px) {
+  .mano-rival {
+    min-height: 64px;
+    padding-top: 6px;
+  }
+  .mano-rival .reverso {
+    width: 38px;
+  }
+  .pano {
+    min-height: 0;
+    padding-block: 4px;
+  }
+  .hueco {
+    width: 50px;
+  }
+  .carta-mia {
+    width: 84px;
+  }
+}
