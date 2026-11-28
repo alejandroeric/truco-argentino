@@ -12,7 +12,9 @@
     "test:torneo": "vitest run --config vitest.torneo.config.ts",
     "typecheck": "tsc --noEmit",
     "imagenes": "node scripts/optimizar-imagenes.mjs",
-    "voces": "node --env-file-if-exists=.env scripts/generar-voces.ts"
+    "voces": "node --env-file-if-exists=.env scripts/generar-voces.ts",
+    "servidor:motor": "node scripts/empaquetar-motor.mjs",
+    "servidor:probar": "node --env-file=.env scripts/probar-servidor.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
