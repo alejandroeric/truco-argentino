@@ -1,5 +1,4 @@
-// Mesa mínima de la Fase 1: sirve para jugar partidos completos contra un rival al azar y
-// comprobar el motor con los ojos. Sin diseño a propósito (el diseño es la Fase 3).
+// Mesa de juego. En la etapa 3a sigue con el aspecto de prueba; el diseño de la mesa es la etapa 3b.
 import { useEffect, useRef, useState } from 'react';
 import {
   aplicarAccion,
@@ -18,78 +17,36 @@ import {
   type VistaJugador,
 } from '../motor';
 import { JugadorIA, type ConfigIA } from '../ia/decision';
-import { NOMBRES_DIFICULTAD, PERSONALIDADES } from '../ia/niveles';
-import type { Dificultad, IdPersonalidad } from '../ia/tipos';
+import { NOMBRES_DIFICULTAD } from '../ia/niveles';
+import { retrato } from '../arte/catalogo';
+import type { Rival } from '../arte/rival';
+import { Retrato } from '../pantallas/Retrato';
 import { NOMBRE, etiquetaAccion, fraseDeAccion, lineasDelResumen } from './textos';
 
 const YO: Jugador = 0;
 const RIVAL: Jugador = 1;
 
-interface Eleccion {
+export function Mesa({
+  config,
+  configIA,
+  rival,
+  onTerminar,
+  onSalir,
+}: {
   config: Config;
-  ia: ConfigIA;
-}
-
-export function App() {
-  const [eleccion, setEleccion] = useState<Eleccion | null>(null);
-  if (!eleccion) return <Inicio onEmpezar={setEleccion} />;
-  return <Mesa config={eleccion.config} configIA={eleccion.ia} onSalir={() => setEleccion(null)} />;
-}
-
-function Inicio({ onEmpezar }: { onEmpezar: (e: Eleccion) => void }) {
-  const [puntos, setPuntos] = useState<15 | 30>(30);
-  const [conFlor, setConFlor] = useState(false);
-  const [dificultad, setDificultad] = useState<Dificultad>('canchero');
-  const [personalidad, setPersonalidad] = useState<IdPersonalidad>('donCarmelo');
-  return (
-    <main className="inicio">
-      <h1>Truco Argentino</h1>
-      <p className="nota">Mesa de prueba de la Fase 2: ya jugás contra la IA. El diseño llega en la Fase 3.</p>
-      <fieldset>
-        <legend>Rival</legend>
-        {(Object.keys(PERSONALIDADES) as IdPersonalidad[]).map((id) => (
-          <label key={id}>
-            <input type="radio" checked={personalidad === id} onChange={() => setPersonalidad(id)} />{' '}
-            <strong>{PERSONALIDADES[id].nombre}</strong>: {PERSONALIDADES[id].descripcion}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>Dificultad</legend>
-        {(Object.keys(NOMBRES_DIFICULTAD) as Dificultad[]).map((d) => (
-          <label key={d}>
-            <input type="radio" checked={dificultad === d} onChange={() => setDificultad(d)} /> {NOMBRES_DIFICULTAD[d]}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>Puntos por chico</legend>
-        <label><input type="radio" checked={puntos === 30} onChange={() => setPuntos(30)} /> A 30 (malas y buenas)</label>
-        <label><input type="radio" checked={puntos === 15} onChange={() => setPuntos(15)} /> A 15</label>
-      </fieldset>
-      <fieldset>
-        <legend>Flor</legend>
-        <label><input type="radio" checked={!conFlor} onChange={() => setConFlor(false)} /> Sin flor</label>
-        <label><input type="radio" checked={conFlor} onChange={() => setConFlor(true)} /> Con flor</label>
-      </fieldset>
-      <p className="nota">El partido es al mejor de 3 chicos.</p>
-      <button
-        className="principal"
-        onClick={() => onEmpezar({ config: { puntosPorChico: puntos, conFlor }, ia: { dificultad, personalidad } })}
-      >
-        Empezar partido
-      </button>
-    </main>
-  );
-}
-
-function Mesa({ config, configIA, onSalir }: { config: Config; configIA: ConfigIA; onSalir: () => void }) {
+  configIA: ConfigIA;
+  rival: Rival;
+  /** Se llama una sola vez cuando termina el partido. */
+  onTerminar: (gane: boolean) => void;
+  onSalir: () => void;
+}) {
   const [partido, setPartido] = useState<Partido>(() => crearPartido(config, semillaSegura()));
   const [historial, setHistorial] = useState<string[]>([]);
   const ia = useRef<JugadorIA>(new JugadorIA(configIA, semillaSegura()));
   /** Lo que pensó el rival en esta mano: se muestra recién cuando termina. */
   const pensamientos = useRef<string[]>([]);
   const manoRevisada = useRef(0);
+  const partidoAnotado = useRef(false);
 
   function aplicar(j: Jugador, accion: Accion) {
     const r = aplicarAccion(partido, j, accion);
@@ -127,6 +84,13 @@ function Mesa({ config, configIA, onSalir }: { config: Config; configIA: ConfigI
     }
   });
 
+  // Al terminar el partido se anota en las estadísticas del jugador (una sola vez).
+  useEffect(() => {
+    if (partido.ganador === null || partidoAnotado.current) return;
+    partidoAnotado.current = true;
+    onTerminar(partido.ganador === YO);
+  });
+
   const v = vistaDelJugador(partido, YO);
   const cartasJugables = v.acciones.filter((a): a is Extract<Accion, { tipo: 'jugarCarta' }> => a.tipo === 'jugarCarta');
   const cantos = v.acciones.filter((a) => a.tipo !== 'jugarCarta' && a.tipo !== 'declararEnvido' && a.tipo !== 'repartir');
@@ -138,7 +102,7 @@ function Mesa({ config, configIA, onSalir }: { config: Config; configIA: ConfigI
       <header className="marcador">
         <Tanteador nombre="Vos" puntos={v.puntos[0]} chicos={v.chicos[0]} />
         <div className="info">
-          {PERSONALIDADES[configIA.personalidad].nombre} · {NOMBRES_DIFICULTAD[configIA.dificultad]}
+          {retrato(rival.retrato).apodo} · {NOMBRES_DIFICULTAD[configIA.dificultad]}
           <br />
           A {config.puntosPorChico}
           {config.conFlor ? ', con flor' : ''}
@@ -148,7 +112,11 @@ function Mesa({ config, configIA, onSalir }: { config: Config; configIA: ConfigI
         <Tanteador nombre="Rival" puntos={v.puntos[1]} chicos={v.chicos[1]} />
       </header>
 
-      <section className="rival" aria-label="Cartas del rival">
+      <section className="rival" aria-label="Rival y sus cartas">
+        <div className="cara-rival">
+          <Retrato id={rival.retrato} ancho={64} redondo />
+          <span>{retrato(rival.retrato).apodo}</span>
+        </div>
         {Array.from({ length: v.cartasEnManoDelRival }, (_, i) => (
           <div key={i} className="carta dorso" aria-label="Carta del rival boca abajo" />
         ))}

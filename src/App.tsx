@@ -1,0 +1,129 @@
+// Raíz de la app: maneja los jugadores guardados en el celular y qué pantalla se ve.
+import { useState } from 'react';
+import type { IdRetrato, IdReverso } from './arte/catalogo';
+import { elegirRival, type Rival } from './arte/rival';
+import type { Dificultad } from './ia/tipos';
+import { Mesa } from './mesa/Mesa';
+import { semillaSegura, type Config } from './motor';
+import { Ajustes } from './pantallas/Ajustes';
+import { Estadisticas } from './pantallas/Estadisticas';
+import { Inicio } from './pantallas/Inicio';
+import { Menu } from './pantallas/Menu';
+import { NuevoJugador } from './pantallas/NuevoJugador';
+import { PrepararPartido } from './pantallas/PrepararPartido';
+import {
+  actualizarPerfil,
+  almacenamientoNavegador,
+  borrarPerfil,
+  cargar,
+  crearPerfil,
+  elegirPerfil,
+  guardar,
+  registrarResultado,
+  type Datos,
+} from './perfil/almacen';
+
+type Pantalla =
+  | { tipo: 'inicio' }
+  | { tipo: 'nuevo' }
+  | { tipo: 'menu' }
+  | { tipo: 'preparar' }
+  | { tipo: 'mesa'; config: Config; dificultad: Dificultad; rival: Rival; numero: number }
+  | { tipo: 'estadisticas' }
+  | { tipo: 'ajustes' };
+
+const inicial = cargar(almacenamientoNavegador);
+
+export function App() {
+  const [datos, setDatos] = useState<Datos>(inicial.datos);
+  const [aviso, setAviso] = useState<string | null>(inicial.aviso);
+  const [pantalla, setPantalla] = useState<Pantalla>({ tipo: inicial.datos.perfiles.length > 0 ? 'inicio' : 'nuevo' });
+  const perfil = datos.perfiles.find((p) => p.id === datos.ultimoPerfil) ?? null;
+
+  /** Guarda en el celular; si no se puede, avisa pero la app sigue andando. */
+  function actualizar(nuevos: Datos) {
+    setDatos(nuevos);
+    const r = guardar(almacenamientoNavegador, nuevos);
+    setAviso(r.ok ? null : r.error);
+  }
+
+  function irA(p: Pantalla) {
+    setPantalla(p);
+    globalThis.scrollTo?.(0, 0);
+  }
+
+  if (pantalla.tipo === 'nuevo' || (pantalla.tipo !== 'inicio' && !perfil)) {
+    return (
+      <NuevoJugador
+        datos={datos}
+        onVolver={datos.perfiles.length > 0 ? () => irA({ tipo: 'inicio' }) : null}
+        onCrear={(nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso }) => {
+          actualizar(crearPerfil(datos, nuevo, globalThis.crypto.randomUUID()));
+          irA({ tipo: 'menu' });
+        }}
+      />
+    );
+  }
+
+  if (pantalla.tipo === 'inicio' || !perfil) {
+    return (
+      <Inicio
+        datos={datos}
+        aviso={aviso}
+        onEntrar={(id) => {
+          actualizar(elegirPerfil(datos, id));
+          irA({ tipo: 'menu' });
+        }}
+        onNuevo={() => irA({ tipo: 'nuevo' })}
+      />
+    );
+  }
+
+  switch (pantalla.tipo) {
+    case 'menu':
+      return (
+        <Menu
+          perfil={perfil}
+          onJugar={() => irA({ tipo: 'preparar' })}
+          onEstadisticas={() => irA({ tipo: 'estadisticas' })}
+          onAjustes={() => irA({ tipo: 'ajustes' })}
+          onCambiarJugador={() => irA({ tipo: 'inicio' })}
+        />
+      );
+    case 'preparar':
+      return (
+        <PrepararPartido
+          onVolver={() => irA({ tipo: 'menu' })}
+          onEmpezar={(config, dificultad) => {
+            const [rival] = elegirRival(perfil.retrato, semillaSegura());
+            irA({ tipo: 'mesa', config, dificultad, rival, numero: Date.now() });
+          }}
+        />
+      );
+    case 'mesa':
+      return (
+        <Mesa
+          key={pantalla.numero}
+          config={pantalla.config}
+          configIA={{ dificultad: pantalla.dificultad, personalidad: pantalla.rival.personalidad }}
+          rival={pantalla.rival}
+          onTerminar={(gane) => actualizar(registrarResultado(datos, perfil.id, pantalla.dificultad, gane))}
+          onSalir={() => irA({ tipo: 'menu' })}
+        />
+      );
+    case 'estadisticas':
+      return <Estadisticas perfil={perfil} onVolver={() => irA({ tipo: 'menu' })} />;
+    case 'ajustes':
+      return (
+        <Ajustes
+          perfil={perfil}
+          onCambiar={(cambios) => actualizar(actualizarPerfil(datos, perfil.id, cambios))}
+          onBorrar={() => {
+            actualizar(borrarPerfil(datos, perfil.id));
+            irA({ tipo: 'inicio' });
+          }}
+          onVolver={() => irA({ tipo: 'menu' })}
+        />
+      );
+  }
+}

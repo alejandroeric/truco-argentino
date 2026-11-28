@@ -1,0 +1,170 @@
+/* Pantallas fuera de la mesa: inicio, nuevo jugador, menú, preparar partido, estadísticas, ajustes. */
+
+.logo-principal {
+  width: min(100%, 440px);
+  margin: 8px auto 0;
+  filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.6));
+}
+.logo-interno {
+  width: min(70%, 300px);
+  margin: 0 auto;
+}
+
+/* --- ¿Quién juega? --- */
+.lista-jugadores {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.jugador {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 8px 14px 8px 8px;
+  border: 2px solid #4a443c;
+  border-radius: 14px;
+  background: rgb(13 12 11 / 0.8);
+  color: var(--hueso);
+  text-align: left;
+}
+.jugador:hover {
+  border-color: var(--amarillo);
+}
+.jugador .retrato {
+  width: 56px;
+  flex: none;
+}
+.jugador .datos {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.jugador .nombre {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.jugador .detalle {
+  color: var(--hueso-tenue);
+  font-size: 0.85rem;
+}
+.jugador .entrar {
+  color: var(--amarillo);
+  font-weight: 600;
+}
+
+.bienvenida p {
+  margin-bottom: 16px;
+}
+
+/* --- Menú --- */
+.jugador-actual {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.jugador-actual .retrato {
+  width: 72px;
+  flex: none;
+}
+.jugador-actual .nombre {
+  font-family: var(--fuente-cartel);
+  font-size: 1.6rem;
+  color: var(--amarillo);
+  margin: 0;
+}
+.jugador-actual .nota {
+  margin: 0;
+}
+.opciones-menu {
+  display: grid;
+  gap: 12px;
+}
+
+/* --- Reversos --- */
+.grilla-reversos {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.grilla-reversos .reverso {
+  width: 100%;
+}
+.opcion-reverso span {
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.opcion-reverso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.opcion-reverso input {
+  position: absolute;
+  opacity: 0;
+}
+.opcion-reverso:has(input:checked) .reverso {
+  outline: 3px solid var(--amarillo);
+  outline-offset: 3px;
+}
+.opcion-reverso:has(input:focus-visible) .reverso {
+  outline: 3px solid var(--celeste);
+  outline-offset: 3px;
+}
+.reverso {
+  width: 72px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+}
+
+
+
+/* --- Preparar partido --- */
+.opciones.dos {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* --- Estadísticas --- */
+.total {
+  font-size: 1.2rem;
+}
+.tabla-estadisticas {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.tabla-estadisticas caption {
+  text-align: left;
+  margin-bottom: 6px;
+}
+.tabla-estadisticas th,
+.tabla-estadisticas td {
+  padding: 10px 6px;
+  border-bottom: 1px solid #3a342d;
+  text-align: right;
+}
+.tabla-estadisticas th:first-child {
+  text-align: left;
+}
+
+/* --- Ajustes --- */
+.zona-peligro {
+  border-color: var(--rojo);
+  box-shadow: inset 0 0 0 3px var(--negro), inset 0 0 0 5px var(--rojo);
+}
+.zona-peligro h2 {
+  color: var(--rojo-texto);
+  text-shadow: none;
+}
+.botones-confirmar {
+  display: grid;
+  gap: 10px;
+}

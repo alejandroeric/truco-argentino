@@ -1,0 +1,53 @@
+import { LOGOS } from '../arte/catalogo';
+import { textoResultados, totales, type Perfil } from '../perfil/almacen';
+import { Retrato } from './Retrato';
+
+export function Menu({
+  perfil,
+  onJugar,
+  onEstadisticas,
+  onAjustes,
+  onCambiarJugador,
+}: {
+  perfil: Perfil;
+  onJugar: () => void;
+  onEstadisticas: () => void;
+  onAjustes: () => void;
+  onCambiarJugador: () => void;
+}) {
+  const t = totales(perfil);
+  return (
+    <main className="pantalla menu">
+      <img className="logo-interno" src={LOGOS.interno.src} srcSet={LOGOS.interno.srcset} sizes="(max-width: 480px) 70vw, 320px" alt="Truco Argentino" />
+
+      <section className="cartel jugador-actual" aria-label="Tu jugador">
+        <Retrato id={perfil.retrato} ancho={72} redondo decorativo />
+        <div>
+          <p className="nombre">{perfil.nombre}</p>
+          <p className="nota">
+            {textoResultados(t)}
+          </p>
+        </div>
+      </section>
+
+      <nav className="opciones-menu" aria-label="Menú">
+        <button className="boton principal" onClick={onJugar}>
+          Jugar contra la máquina
+        </button>
+        <button className="boton" disabled>
+          Jugar online <span className="detalle">Próximamente</span>
+        </button>
+        <button className="boton" onClick={onEstadisticas}>
+          Mis estadísticas
+        </button>
+        <button className="boton" onClick={onAjustes}>
+          Ajustes
+        </button>
+      </nav>
+
+      <button className="enlace" onClick={onCambiarJugador}>
+        Cambiar de jugador
+      </button>
+    </main>
+  );
+}
