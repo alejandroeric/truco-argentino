@@ -18,6 +18,7 @@ export function Menu({
   const t = totales(perfil);
   return (
     <main className="pantalla menu">
+      <h1 className="solo-lector">Menú principal</h1>
       <img className="logo-interno" src={LOGOS.interno.src} srcSet={LOGOS.interno.srcset} sizes="(max-width: 480px) 70vw, 320px" alt="Truco Argentino" />
 
       <section className="cartel jugador-actual" aria-label="Tu jugador">

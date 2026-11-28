@@ -1,7 +1,7 @@
 // Mesa de juego (DISENO.md 6.4): paño con luz cenital, rival arriba, rondas en el centro, tu mano
 // abajo y los cantos al alcance del pulgar. El movimiento llega en la etapa 3c.
 import { motion, useAnimate, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   aplicarAccion,
   crearPartido,
@@ -72,6 +72,11 @@ export function Mesa({
   /** Carta tocada una vez (con el segundo toque se juega). */
   const [elegida, setElegida] = useState<string | null>(null);
   const arrastrando = useRef(false);
+  /** Al abrirse la hoja del envido, el foco va al número sugerido (función estable: no roba el foco). */
+  const enfocarEnvido = useCallback(
+    (el: HTMLElement | null) => el?.querySelector<HTMLButtonElement>('.numero.sugerido, .numero')?.focus(),
+    [],
+  );
   /** Manos cuya revelación ya se vio. */
   const [revelada, setRevelada] = useState(0);
 
@@ -164,6 +169,7 @@ export function Mesa({
 
   return (
     <main className="mesa" ref={alcance}>
+      <h1 className="solo-lector">Mesa de truco contra {apodo}</h1>
       <header className="cabecera-mesa">
         <div className={`rival-cara ${enEspera ? 'pensando' : ''}`}>
           <Retrato id={rival.retrato} ancho={52} redondo decorativo />
@@ -301,7 +307,7 @@ export function Mesa({
       </footer>
 
       {declaraciones.length > 0 && (
-        <section className="hoja" aria-label="Declarar envido">
+        <section className="hoja" aria-label="Declarar envido" ref={enfocarEnvido}>
           <h2>Tu envido</h2>
           <p>
             Tenés <strong>{misPuntosEnvido}</strong>. Elegí qué decir:
@@ -372,10 +378,12 @@ function Resumen({
   onSalir: () => void;
   apodo: string;
 }) {
+  // Al abrirse, el foco va a la hoja para que teclado y lector de pantalla se enteren.
+  const enfocar = useCallback((el: HTMLElement | null) => el?.focus(), []);
   if (!v.resumen) return null;
   const terminoPartido = v.fase === 'partidoTerminado';
   return (
-    <section className="hoja resumen" aria-label="Resumen de la mano">
+    <section className="hoja resumen" aria-label="Resumen de la mano" tabIndex={-1} ref={enfocar}>
       <h2>{terminoPartido ? (v.ganadorPartido === YO ? '¡Ganaste el partido!' : `Ganó ${apodo}`) : 'Resumen de la mano'}</h2>
       <ul>
         {lineasDelResumen(v.resumen, apodo).map((l, i) => (

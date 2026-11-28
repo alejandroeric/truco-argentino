@@ -2,7 +2,7 @@
 // oscurece y las cartas del ganador se dan vuelta de a una; el número aparece al final.
 // Solo se muestran las cartas que el reglamento obliga a mostrar (las del ganador).
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { IdReverso } from '../arte/catalogo';
 import { idCarta, type Jugador, type VistaJugador } from '../motor';
 import { Reverso } from '../pantallas/Reverso';
@@ -36,6 +36,7 @@ export function Revelacion({
 
   const duracion = reducir ? 0 : cartas.length * PAUSA + 0.6;
   const [termino, setTermino] = useState(reducir);
+  const enfocar = useCallback((el: HTMLElement | null) => el?.focus(), []);
   useEffect(() => {
     if (reducir) return;
     const t = setTimeout(() => setTermino(true), duracion * 1000);
@@ -43,7 +44,18 @@ export function Revelacion({
   }, [duracion, reducir]);
 
   return (
-    <div className="revelacion" role="dialog" aria-label={titulo} onClick={() => (termino ? onListo() : setTermino(true))}>
+    <div
+      className="revelacion"
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulo}
+      tabIndex={-1}
+      ref={enfocar}
+      onClick={() => (termino ? onListo() : setTermino(true))}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onListo();
+      }}
+    >
       <div className="contenido">
         <h2>{titulo}</h2>
         {!esFlor && (
