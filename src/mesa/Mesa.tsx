@@ -32,7 +32,8 @@ import { Revelacion } from './Revelacion';
 import type { AjustesEfectos } from '../perfil/ajustes';
 import { sonidosDeJugada } from '../sonido/eventos';
 import { sonido } from '../sonido/motor';
-import { dichoDeAccion, Locutor, momentosDe, type Dicho } from '../sonido/locutor';
+import { dichoDeAccion, ganaDiciendo, Locutor, momentosDe, type Dicho } from '../sonido/locutor';
+import { archivoCanto } from '../sonido/guion';
 import { etiquetaAccion, fraseDeAccion, lineasDelResumen } from './textos';
 
 const YO: Jugador = 0;
@@ -132,6 +133,10 @@ export function Mesa({
     else {
       const canto = dichoDeAccion(partido, j, accion, etiquetaAccion(partido, accion));
       if (canto) dichos.push({ ...canto, globo: false });
+    }
+    // Le gana al número del otro: "...¡por atrevido!" (la mitad de las veces, para que no canse).
+    if (ganaDiciendo(partido, j, accion) && Math.random() < 0.5) {
+      dichos.push({ quien: j, archivo: archivoCanto('porAtrevido'), texto: '¡Por atrevido!', globo: true });
     }
     const momentos = momentosDe(partido, r.partido, j, accion, RIVAL);
     const frase = momentos.length > 0 ? locutor.current.frase(rival.retrato, momentos, RIVAL) : null;
@@ -478,14 +483,14 @@ export function Mesa({
           <div className="versos">
             {opcionesVerso.map(({ accion, verso }) => (
               <button
-                key={verso.id}
+                key={`${verso.id}-${accion.tipo === 'jugarCarta' ? idCarta(accion.carta) : accion.tipo}`}
                 className="verso"
                 onClick={() => {
                   locutor.current.marcarVerso(verso.id);
                   aplicar(YO, accion, { quien: YO, archivo: verso.archivo, texto: verso.texto });
                 }}
               >
-                <span className="canto">{etiquetaAccion(partido, accion)}</span>
+                <span className="canto">{accion.tipo === 'jugarCarta' ? `Jugar ${etiquetaAccion(partido, accion)}` : etiquetaAccion(partido, accion)}</span>
                 <span className="texto">{verso.texto}</span>
               </button>
             ))}

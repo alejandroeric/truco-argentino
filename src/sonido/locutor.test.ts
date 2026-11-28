@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aplicarAccion, c, crearPartidoConCartas, type Accion, type Jugador, type Partido } from '../motor';
-import { cantoDeAccion, contextoVerso, dichoDeAccion, esTiraBrava, Locutor, momentosDe } from './locutor';
+import { cantoDeAccion, contextoVerso, dichoDeAccion, esTiraBrava, ganaDiciendo, Locutor, momentosDe } from './locutor';
 import { versosPara } from './guion';
 
 function hacer(p: Partido, j: Jugador, a: Accion): Partido {
@@ -100,5 +100,28 @@ describe('locutor: qué se dice en la mesa', () => {
     expect(versosPara('envido', contextoVerso(conEnvido, 1, false)).map((v) => v.id)).toContain('pino');
     const conTruco = hacer(p, 0, { tipo: 'cantarTruco' });
     expect(versosPara('envido', contextoVerso(conTruco, 1, false)).map((v) => v.id)).toContain('tero');
+  });
+
+  it('a vos también te ofrece remates: con una carta brava al abrir la ronda, y "¡Tomá!" si la carta gana la ronda', () => {
+    const loc = new Locutor(fijo(0.5));
+    const p = base(); // 0 es mano y tiene el 1 de espada
+    const ancho: Accion = { tipo: 'jugarCarta', carta: c(1, 'espada') };
+    expect(loc.versosDisponibles(p, 0, ancho, false).map((v) => v.id)).toEqual(expect.arrayContaining(['mata', 'suenos', 'patron']));
+    expect(loc.versosDisponibles(p, 0, { tipo: 'jugarCarta', carta: c(4, 'copa') }, false)).toEqual([]);
+    // Primera la gana el rival; abre la segunda con un 6 de basto y vos lo matás con el ancho:
+    // "¡Tomá!". Con un siete común, nada.
+    let conCarta = hacer(hacer(p, 0, { tipo: 'jugarCarta', carta: c(4, 'copa') }), 1, { tipo: 'jugarCarta', carta: c(5, 'oro') });
+    conCarta = hacer(conCarta, 1, { tipo: 'jugarCarta', carta: c(6, 'basto') });
+    expect(loc.versosDisponibles(conCarta, 0, ancho, false).map((v) => v.id)).toEqual(['toma']);
+    expect(loc.versosDisponibles(conCarta, 0, { tipo: 'jugarCarta', carta: c(7, 'copa') }, false)).toEqual([]);
+  });
+
+  it('"¡por atrevido!" solo cuando el número le gana al que ya dijo el otro', () => {
+    let p = hacer(base(), 0, { tipo: 'cantarEnvido', canto: 'envido' });
+    p = hacer(p, 1, { tipo: 'quiero' });
+    expect(ganaDiciendo(p, 0, { tipo: 'declararEnvido', puntos: 27 })).toBe(false); // nadie dijo nada todavía
+    p = hacer(p, 0, { tipo: 'declararEnvido', puntos: 27 });
+    expect(ganaDiciendo(p, 1, { tipo: 'declararEnvido', puntos: 28 })).toBe(true);
+    expect(ganaDiciendo(p, 1, { tipo: 'sonBuenas' })).toBe(false);
   });
 });

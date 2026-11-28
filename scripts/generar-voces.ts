@@ -102,9 +102,14 @@ async function generar(cfg: ConfigVoz, texto: string, destino: string): Promise<
   }
 }
 
-/** mp3 → m4a mono: recorta el silencio de las puntas y nivela el pico a -2 dB. */
+/**
+ * mp3 → m4a mono: recorta el silencio de las puntas y nivela el pico a -2 dB. El recorte deja
+ * 60 ms antes y después de la voz: con un corte justo se comía el arranque de palabras cortas
+ * como "¡Truco!".
+ */
 function convertir(mp3: string, destino: string): void {
-  const recorte = 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse';
+  const punta = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.06';
+  const recorte = `${punta},areverse,${punta},areverse`;
   // ffmpeg escribe la medición del volumen por la salida de errores.
   const medicion = spawnSync('ffmpeg', ['-hide_banner', '-i', mp3, '-af', `${recorte},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8' });
   const pico = Number(medicion.stderr.match(/max_volume: (-?[\d.]+) dB/)?.[1] ?? 0);

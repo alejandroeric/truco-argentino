@@ -4,7 +4,7 @@
 // - El rival dice frases en los momentos del guion: más o menos una de cada tres veces, nunca en
 //   dos momentos seguidos y nunca la misma frase dos veces en un partido.
 // - El rival a veces canta con un verso (uno de cada cuatro cantos), elegido SIN mirar sus cartas.
-import { fase, jerarquia, otro, type Accion, type Jugador, type Partido } from '../motor';
+import { aplicarAccion, fase, jerarquia, otro, type Accion, type Jugador, type Partido } from '../motor';
 import {
   archivoCanto,
   archivoFrase,
@@ -184,9 +184,12 @@ export class Locutor {
     return { quien: j, archivo: v.archivo, texto: v.texto };
   }
 
-  /** Para vos: los versos que podés decir con esta jugada (los ya dichos en el partido no salen). */
+  /**
+   * Para vos: los versos que podés decir con esta jugada (los ya dichos en el partido no salen).
+   * Con una carta: el remate si abrís la ronda con una brava, o "¡Tomá!" si la carta gana la ronda.
+   */
   versosDisponibles(antes: Partido, j: Jugador, accion: Accion, oyenteEsMujer: boolean): { id: string; texto: string; archivo: string }[] {
-    const canto = cantoConVerso(antes, accion);
+    const canto = accion.tipo === 'jugarCarta' ? remateDeCarta(antes, j, accion) : cantoConVerso(antes, accion);
     if (!canto) return [];
     return versosPara(canto, contextoVerso(antes, j, oyenteEsMujer, accion)).filter((v) => !this.usadas.has(`verso-${v.id}`));
   }
@@ -202,6 +205,20 @@ export function dichoDeAccion(antes: Partido, j: Jugador, accion: Accion, texto:
   if (!c) return null;
   const archivo = c.startsWith('numero-') ? archivoNumero(Number(c.slice(7))) : archivoCanto(c as IdCanto);
   return { quien: j, archivo, texto };
+}
+
+/** El remate que corresponde a jugar esta carta, o null: "¡Tomá!" si gana la ronda, o el de carta brava. */
+function remateDeCarta(antes: Partido, j: Jugador, accion: Accion): 'ganaRonda' | 'tiraBrava' | null {
+  const r = aplicarAccion(antes, j, accion);
+  if (r.ok && esCartaQueMata(antes, r.partido, j, accion)) return 'ganaRonda';
+  return esTiraBrava(antes, j, accion) ? 'tiraBrava' : null;
+}
+
+/** Declara un número que le gana al que ya dijo el otro: después del número va "¡Por atrevido!". */
+export function ganaDiciendo(antes: Partido, j: Jugador, accion: Accion): boolean {
+  if (accion.tipo !== 'declararEnvido') return false;
+  const delOtro = antes.manoActual.envido.declaraciones[otro(j)];
+  return delOtro?.tipo === 'puntos' && accion.puntos > delOtro.puntos;
 }
 
 /** Una carta que gana la ronda con un bravo: momento del "¡Tomá, para que te entretengas!". */

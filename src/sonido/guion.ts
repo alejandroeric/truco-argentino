@@ -23,6 +23,8 @@ export const CANTOS = {
   envidoYTruco: 'Envido y truco',
   realEnvidoYTruco: 'Real envido y truco',
   faltaEnvidoYTruco: 'Falta envido y truco',
+  /** Después de decir un número que le gana al que declaró el otro. */
+  porAtrevido: 'Por atrevido',
 } as const;
 export type IdCanto = keyof typeof CANTOS;
 
