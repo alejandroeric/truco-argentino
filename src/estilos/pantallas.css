@@ -168,3 +168,21 @@
   display: grid;
   gap: 10px;
 }
+
+/* Jugar online (Fase 5a) */
+.estado-online {
+  font-family: var(--fuente-cartel);
+  font-size: 1.4rem;
+  margin: 0 0 8px;
+}
+.estado-online.listo {
+  color: var(--amarillo);
+}
+.estado-online.dormido {
+  color: var(--celeste);
+}
+.botones-pantalla {
+  display: grid;
+  gap: 10px;
+  margin-top: var(--espacio);
+}

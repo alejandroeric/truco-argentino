@@ -5,12 +5,14 @@ import { Retrato } from './Retrato';
 export function Menu({
   perfil,
   onJugar,
+  onOnline,
   onEstadisticas,
   onAjustes,
   onCambiarJugador,
 }: {
   perfil: Perfil;
   onJugar: () => void;
+  onOnline: () => void;
   onEstadisticas: () => void;
   onAjustes: () => void;
   onCambiarJugador: () => void;
@@ -35,8 +37,8 @@ export function Menu({
         <button className="boton principal" onClick={onJugar}>
           Jugar contra la máquina
         </button>
-        <button className="boton" disabled>
-          Jugar online <span className="detalle">Próximamente</span>
+        <button className="boton" onClick={onOnline}>
+          Jugar online
         </button>
         <button className="boton" onClick={onEstadisticas}>
           Mis estadísticas

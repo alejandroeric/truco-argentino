@@ -6,6 +6,7 @@ import type { Dificultad } from './ia/tipos';
 import { Mesa } from './mesa/Mesa';
 import { semillaSegura, type Config } from './motor';
 import { Ajustes } from './pantallas/Ajustes';
+import { Online } from './pantallas/Online';
 import { Estadisticas } from './pantallas/Estadisticas';
 import { Inicio } from './pantallas/Inicio';
 import { Menu } from './pantallas/Menu';
@@ -32,7 +33,8 @@ type Pantalla =
   | { tipo: 'preparar' }
   | { tipo: 'mesa'; config: Config; dificultad: Dificultad; rival: Rival; numero: number }
   | { tipo: 'estadisticas' }
-  | { tipo: 'ajustes' };
+  | { tipo: 'ajustes' }
+  | { tipo: 'online' };
 
 const inicial = cargar(almacenamientoNavegador);
 
@@ -93,6 +95,7 @@ export function App() {
         <Menu
           perfil={perfil}
           onJugar={() => irA({ tipo: 'preparar' })}
+          onOnline={() => irA({ tipo: 'online' })}
           onEstadisticas={() => irA({ tipo: 'estadisticas' })}
           onAjustes={() => irA({ tipo: 'ajustes' })}
           onCambiarJugador={() => irA({ tipo: 'inicio' })}
@@ -122,6 +125,8 @@ export function App() {
           onSalir={() => irA({ tipo: 'menu' })}
         />
       );
+    case 'online':
+      return <Online onVolver={() => irA({ tipo: 'menu' })} onJugarContraLaMaquina={() => irA({ tipo: 'preparar' })} />;
     case 'estadisticas':
       return <Estadisticas perfil={perfil} onVolver={() => irA({ tipo: 'menu' })} />;
     case 'ajustes':
