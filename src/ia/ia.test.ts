@@ -629,6 +629,29 @@ describe('con su última carta ya en la mesa', () => {
   });
 });
 
+describe('no regalar el chico', () => {
+  it('con el rival a un punto del chico, a su falta envido le dice "quiero" aunque no tenga nada (los tres niveles)', () => {
+    // Vos (0) tenés 29 y cantás falta envido. La IA tiene 4 de envido: si no quiere, vos sumás 1 y ganás.
+    const p = escenario([c(7, 'copa'), c(6, 'copa'), c(1, 'espada')], [c(4, 'oro'), c(12, 'basto'), c(2, 'espada')], [[0, FALTA]], { puntos: [29, 12] });
+    for (const dif of NIVELES) {
+      for (let i = 0; i < 20; i++) {
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        expect(['quiero', 'cantarEnvido'], `${dif}, semilla ${i}`).toContain(ia.decidir(vistaDelJugador(p, IA)).tipo);
+      }
+    }
+  });
+
+  it('con el rival a un punto, a su truco nunca le dice que no', () => {
+    const p = escenario([c(1, 'espada'), c(1, 'basto'), c(7, 'espada')], [c(4, 'oro'), c(5, 'basto'), c(6, 'copa')], [[0, { tipo: 'cantarTruco' }]], { puntos: [29, 12] });
+    for (const dif of NIVELES) {
+      for (let i = 0; i < 20; i++) {
+        const ia = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1));
+        expect(ia.decidir(vistaDelJugador(p, IA)).tipo, `${dif}, semilla ${i}`).not.toBe('noQuiero');
+      }
+    }
+  });
+});
+
 describe('después de una parda', () => {
   it('si empieza la segunda, juega su carta más alta: ahí se define la mano (los tres niveles)', () => {
     for (const dif of NIVELES) {

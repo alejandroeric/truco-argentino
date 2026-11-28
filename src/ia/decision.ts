@@ -93,11 +93,28 @@ export class JugadorIA {
     const acciones = v.acciones.filter((a) => a.tipo !== 'repartir' && a.tipo !== 'mostrarCartas');
     if (acciones.length === 0) throw new Error('La IA no tiene nada que hacer');
     if (acciones.length === 1) return acciones[0]!;
-    const elegida = this.decidirSegunFase(this.contexto(v));
+    const elegida = this.noRegalarElChico(v, this.decidirSegunFase(this.contexto(v)));
     // Red de seguridad: nunca devolver algo ilegal.
     if (acciones.some((a) => mismaAccion(a, elegida))) return elegida;
     this.ultimaRazon = `fallback (${elegida.tipo} no era legal)`;
     return acciones.find((a) => a.tipo !== 'irseAlMazo') ?? acciones[0]!;
+  }
+
+  /**
+   * Lógica pura: si "no quiero" (o irse al mazo) le da el chico al rival, perderlo así es seguro;
+   * queriendo, por lo menos tiene alguna chance (o el rival miente). Vale para todos los niveles.
+   */
+  private noRegalarElChico(v: VistaJugador, elegida: Accion): Accion {
+    if (elegida.tipo !== 'noQuiero' && elegida.tipo !== 'irseAlMazo') return elegida;
+    if (!this.puede(v, { tipo: 'quiero' })) return elegida;
+    const marcador = { yo: v.yo, puntos: v.puntos, chicos: v.chicos, objetivo: v.config.puntosPorChico };
+    let regalo = 0;
+    if (v.fase === 'respondiendoEnvido') regalo = puntosEnvidoNoQuerido(v.envido.cantos);
+    else if (v.fase === 'respondiendoTruco' && v.truco.pendiente) regalo = valorTruco((v.truco.pendiente.nivel - 1) as 0 | 1 | 2);
+    else return elegida;
+    if (!leDaElChico(marcador, regalo)) return elegida;
+    this.ultimaRazon = 'no quererlo le daba el chico al rival: quiere, que no pierde nada';
+    return { tipo: 'quiero' };
   }
 
   /** Al terminar la mano: ¿muestra las cartas para boquear? */
