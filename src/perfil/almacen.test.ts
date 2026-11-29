@@ -13,6 +13,7 @@ import {
   totales,
   validarNombre,
   type Almacenamiento,
+  nuevoId,
 } from './almacen';
 
 function memoria(inicial: Record<string, string> = {}): Almacenamiento & { datos: Record<string, string> } {
@@ -155,3 +156,13 @@ describe('ajustes de sonido (versión 2)', () => {
     expect(a.volumen).toEqual({ efectos: 1, voces: 0, ambiente: 0.35 });
   });
 });
+
+describe('identificador del jugador', () => {
+  it('funciona sin crypto.randomUUID (celular por la red de casa) y tiene forma de UUID', () => {
+    const sinUuid = { getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto) };
+    const id = nuevoId(sinUuid);
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(nuevoId(sinUuid)).not.toBe(id);
+  });
+});
+

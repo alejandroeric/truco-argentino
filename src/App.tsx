@@ -18,6 +18,7 @@ import {
   borrarPerfil,
   cargar,
   crearPerfil,
+  nuevoId,
   elegirPerfil,
   guardar,
   registrarResultado,
@@ -68,7 +69,7 @@ export function App() {
         datos={datos}
         onVolver={datos.perfiles.length > 0 ? () => irA({ tipo: 'inicio' }) : null}
         onCrear={(nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso }) => {
-          actualizar(crearPerfil(datos, nuevo, globalThis.crypto.randomUUID()));
+          actualizar(crearPerfil(datos, nuevo, nuevoId()));
           irA({ tipo: 'menu' });
         }}
       />

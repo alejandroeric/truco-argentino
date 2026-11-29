@@ -115,6 +115,20 @@ export const MENSAJE_NOMBRE: Record<ErrorNombre, string> = {
   repetido: 'Ya hay un jugador con ese nombre en este celular.',
 };
 
+/**
+ * Un identificador único para un jugador nuevo. `crypto.randomUUID` solo existe en páginas
+ * "seguras" (https o localhost): en el celular, abriendo la app por la red de casa
+ * (http://192.168...), no está y crear el jugador fallaba. `getRandomValues` sí está siempre.
+ */
+export function nuevoId(cripto: Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string } = globalThis.crypto): string {
+  if (typeof cripto.randomUUID === 'function') return cripto.randomUUID();
+  const b = cripto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40; // versión 4
+  b[8] = (b[8]! & 0x3f) | 0x80; // variante
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export function crearPerfil(
   datos: Datos,
   nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso },
