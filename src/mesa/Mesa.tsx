@@ -274,7 +274,8 @@ export function Mesa({
   const pronombre = apodo.startsWith('La ') ? 'ella' : 'él';
 
   return (
-    <main className="mesa" ref={alcance}>
+    // Mantener apretada una carta no abre el menú de Android (guardar imagen, etc.).
+    <main className="mesa" ref={alcance} onContextMenu={(e) => e.preventDefault()}>
       <h1 className="solo-lector">Mesa de truco contra {apodo}</h1>
       <header className="cabecera-mesa">
         <div className={`rival-cara ${enEspera ? 'pensando' : ''}`}>
@@ -295,7 +296,7 @@ export function Mesa({
 
       <section className="mano-rival" aria-label={`El rival tiene ${v.cartasEnManoDelRival} cartas`}>
         {Array.from({ length: v.cartasEnManoDelRival }, (_, i) => (
-          <Reverso key={i} id={reverso} ancho={46} />
+          <Reverso key={i} id={reverso} ancho={64} />
         ))}
         {v.jugadorMano === RIVAL && <Mazo reverso={reverso} texto={`Mazo: ${apodo} es mano y juega primero`} />}
       </section>
@@ -309,8 +310,8 @@ export function Mesa({
           return (
             <div key={i} className={`ronda ${resultado === null ? '' : 'jugada'}`}>
               <span className="titulo">{['Primera', 'Segunda', 'Tercera'][i]}</span>
-              <Hueco carta={r?.cartas[RIVAL] ?? null} gana={resultado === RIVAL} destello={destello?.ronda === i && resultado === RIVAL} reducir={reducir} />
-              <Hueco carta={r?.cartas[YO] ?? null} gana={resultado === YO} destello={destello?.ronda === i && resultado === YO} reducir={reducir} />
+              <Hueco carta={r?.cartas[RIVAL] ?? null} gana={resultado === RIVAL} destello={destello?.ronda === i && resultado === RIVAL} reducir={reducir} columna={i} />
+              <Hueco carta={r?.cartas[YO] ?? null} gana={resultado === YO} destello={destello?.ronda === i && resultado === YO} reducir={reducir} columna={i} />
               <span className="resultado">
                 {resultado === null ? '' : resultado === 'parda' ? 'Parda' : resultado === YO ? 'Ganaste' : `Ganó ${pronombre}`}
               </span>
@@ -364,8 +365,8 @@ export function Mesa({
               }}
               // Relojeo: mantenerla apretada la levanta y la inclina, como mirándola de canto.
               // Zoom para confirmar qué carta es: con el mouse encima o manteniendo el dedo.
-              whileTap={reducir ? { scale: 1.3, zIndex: 5 } : { y: -14, rotateX: 16, scale: 1.3, zIndex: 5 }}
-              whileHover={{ scale: 1.3, y: reducir ? 0 : -10, zIndex: 5 }}
+              whileTap={reducir ? { scale: 1.5, zIndex: 5 } : { y: -14, rotateX: 16, scale: 1.5, zIndex: 5 }}
+              whileHover={{ scale: 1.5, y: reducir ? 0 : -10, zIndex: 5 }}
               animate={{ y: elegida === id ? -18 : 0 }}
               style={{ transformPerspective: 700, touchAction: 'none' }}
               onClick={() => {
@@ -535,7 +536,20 @@ function Mazo({ reverso, texto }: { reverso: IdReverso; texto: string }) {
   );
 }
 
-function Hueco({ carta, gana, destello, reducir }: { carta: Carta | null; gana: boolean; destello: boolean; reducir: boolean }) {
+function Hueco({
+  carta,
+  gana,
+  destello,
+  reducir,
+  columna,
+}: {
+  carta: Carta | null;
+  gana: boolean;
+  destello: boolean;
+  reducir: boolean;
+  /** 0, 1 o 2: el zoom crece hacia el centro para no salirse de la pantalla. */
+  columna: number;
+}) {
   return carta ? (
     // La carta llega al paño deslizándose (nivel 1) y la ganadora destella (nivel 2).
     <motion.div
@@ -544,10 +558,11 @@ function Hueco({ carta, gana, destello, reducir }: { carta: Carta | null; gana: 
       animate={{ y: 0, opacity: 1, scale: destello ? [1, 1.12, 1] : 1 }}
       transition={{ type: 'spring', duration: reducir ? 0 : 0.4, bounce: 0.2 }}
       // Zoom para ver bien la carta: mouse encima o dedo apoyado.
-      whileHover={{ scale: 1.9, zIndex: 8 }}
-      whileTap={{ scale: 1.9, zIndex: 8 }}
+      whileHover={{ scale: 2.1, zIndex: 8 }}
+      whileTap={{ scale: 2.1, zIndex: 8 }}
+      style={{ originX: columna === 0 ? 0 : columna === 2 ? 1 : 0.5 }}
     >
-      <Naipe carta={carta} ancho={62} />
+      <Naipe carta={carta} ancho={88} />
     </motion.div>
   ) : (
     <div className="hueco vacio" />

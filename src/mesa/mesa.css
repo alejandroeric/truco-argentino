@@ -3,7 +3,9 @@
 .mesa {
   position: relative;
   max-width: 520px;
-  min-height: 100dvh;
+  /* Exactamente el alto de la pantalla: el paño se achica para que siempre entren tus cartas
+     y todos los botones sin hacer scroll. */
+  height: 100dvh;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -15,6 +17,7 @@
     inset 0 0 0 5px var(--madera),
     inset 0 0 70px 25px rgb(0 0 0 / 0.55);
   overflow-x: hidden;
+  overflow-y: auto; /* solo por si una pantalla muy chica no alcanza */
 }
 /* Textura de paño: ruido muy sutil */
 .mesa::before {
@@ -135,15 +138,15 @@
   display: flex;
   justify-content: center;
   padding-top: 12px;
-  min-height: 82px;
+  min-height: 108px;
 }
 .mano-rival .reverso {
-  width: 46px;
+  width: 64px;
   box-shadow: 0 4px 10px rgb(0 0 0 / 0.55);
   border-radius: 5px;
 }
 .mano-rival .reverso + .reverso {
-  margin-left: -12px;
+  margin-left: -16px;
 }
 .mano-rival .reverso:nth-child(1) {
   transform: rotate(-7deg) translateY(3px);
@@ -154,13 +157,15 @@
 
 /* --- El paño: las tres rondas --- */
 .pano {
-  flex: 1;
+  flex: 1 1 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-content: center;
   gap: 8px;
   padding: 8px 16px;
-  min-height: 250px;
+  min-height: 0;
+  /* Las cartas del paño se miden con el espacio que le queda al paño (100cqh = su alto). */
+  container-type: size;
 }
 .pano .luz {
   position: absolute;
@@ -180,7 +185,9 @@
 }
 .hueco {
   position: relative; /* para que el zoom quede por encima de las otras cartas */
-  width: 62px;
+  /* Las cartas de la mesa usan todo el espacio libre: dos cartas por columna (la del rival y la
+     tuya) más los títulos, sin pasar del ancho de la columna ni de 88 px. */
+  width: max(46px, min(88px, 24vw, calc((100cqh - 64px) / 2 * 630 / 950)));
   aspect-ratio: 630 / 950;
   border-radius: 6px;
 }
@@ -384,9 +391,11 @@
 /* --- Cantos --- */
 .acciones {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 8px;
-  padding: 8px 12px 4px;
+  /* Hasta 4 por fila: al empezar la mano hay 7 cantos y en 3 columnas ocupaban tres filas,
+     quitándole lugar a las cartas del paño. */
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 6px;
+  padding: 6px 10px 4px;
 }
 .acciones .boton {
   min-height: 48px;
@@ -538,14 +547,10 @@
     padding-top: 6px;
   }
   .mano-rival .reverso {
-    width: 38px;
+    width: 52px;
   }
   .pano {
-    min-height: 0;
     padding-block: 4px;
-  }
-  .hueco {
-    width: 50px;
   }
   .carta-mia {
     width: 84px;
@@ -696,4 +701,45 @@
   bottom: auto;
   top: -66px;
   left: 6px;
+}
+
+/* Mantener apretada una carta en Android/iPhone no abre el menú del sistema (guardar imagen,
+   seleccionar texto...): en la mesa el dedo es para jugar. */
+.mesa {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mesa img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* Pantallas de hasta 850 de alto (casi todos los celulares): tus cartas un poco más chicas para
+   que el paño tenga lugar. Al tocarlas crecen igual. */
+@media (max-height: 850px) {
+  .carta-mia {
+    width: min(90px, 25vw);
+  }
+  .acciones .boton {
+    min-height: 44px;
+    padding-inline: 4px;
+    font-size: 0.88rem;
+  }
+}
+
+/* Celulares bajos (hasta 720 de alto, como un iPhone SE): todo más compacto para que el paño
+   tenga lugar. */
+@media (max-height: 720px) {
+  .carta-mia {
+    width: min(72px, 22vw);
+  }
+  .mano-rival {
+    min-height: 58px;
+    padding-top: 4px;
+  }
+  .mano-rival .reverso {
+    width: 42px;
+  }
 }
