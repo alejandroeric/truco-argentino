@@ -186,3 +186,51 @@
   gap: 10px;
   margin-top: var(--espacio);
 }
+
+/* Salas online (Fase 5c) */
+.codigo-sala {
+  font-family: var(--fuente-cartel);
+  font-size: 2.6rem;
+  letter-spacing: 0.25em;
+  color: var(--amarillo);
+  margin: 0 0 8px;
+  text-align: center;
+}
+.link-sala {
+  font-size: 0.85rem;
+  color: var(--hueso-tenue);
+  word-break: break-all;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.error-online {
+  color: var(--rojo-texto);
+}
+.entrar-codigo {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.fila-codigo {
+  display: flex;
+  gap: 8px;
+}
+.fila-codigo input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 1.3rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  border-radius: var(--radio);
+  border: 2px solid var(--amarillo);
+  background: var(--negro);
+  color: var(--hueso);
+}
+a.boton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}

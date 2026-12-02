@@ -1,38 +1,124 @@
-// "Jugar online" (Fase 5a): se conecta con el servidor y entra sin registrarse. Las salas para
-// invitar a un amigo llegan en la 5c; por ahora muestra el estado de la conexión.
-import { useCallback, useEffect, useState } from 'react';
+// "Jugar online" (Fase 5a y 5c): se conecta, entra sin registrarse y maneja la sala: crearla
+// (código + link para WhatsApp) o entrar con un código. Cuando están los dos, la partida ya corre
+// en el servidor; la mesa online llega en la 5d.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { VistaJugador } from '../motor';
 import { consultarServidor, entrarSinRegistro, type ResultadoEntrada } from '../online/conexion';
+import {
+  crearSala,
+  escucharVista,
+  guardarSala,
+  leerVista,
+  linkDeSala,
+  normalizarCodigo,
+  salaGuardada,
+  unirseConCodigo,
+  type Sala,
+} from '../online/salas';
 
 type Estado =
   | { tipo: 'conectando' }
-  | { tipo: 'listo'; idJugador: string }
+  | { tipo: 'elegir'; error?: string }
+  | { tipo: 'trabajando'; texto: string }
+  | { tipo: 'esperando'; sala: Sala }
+  | { tipo: 'jugando'; sala: Sala; vista: VistaJugador }
   | { tipo: 'dormido' }
   | { tipo: 'sinConfigurar' }
   | { tipo: 'anonimoApagado' }
   | { tipo: 'error'; detalle: string };
 
-function desdeEntrada(r: ResultadoEntrada): Estado {
-  if (r.ok) return { tipo: 'listo', idJugador: r.idJugador };
+function desdeEntrada(r: Exclude<ResultadoEntrada, { ok: true }>): Estado {
   if (r.motivo === 'error') return { tipo: 'error', detalle: r.detalle ?? '' };
   return { tipo: r.motivo };
 }
 
-export function Online({ onVolver, onJugarContraLaMaquina }: { onVolver: () => void; onJugarContraLaMaquina: () => void }) {
+export function Online({
+  codigoInicial,
+  onCodigoUsado,
+  onVolver,
+  onJugarContraLaMaquina,
+}: {
+  /** Código que vino en el link de invitación: entra directo. */
+  codigoInicial: string | null;
+  onCodigoUsado: () => void;
+  onVolver: () => void;
+  onJugarContraLaMaquina: () => void;
+}) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'conectando' });
+  const [codigo, setCodigo] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const dejarDeEscuchar = useRef<() => void>(() => {});
+
+  /** Ya en una sala: escucha en tiempo real hasta que empiece (y después, cada jugada). */
+  const seguirSala = useCallback((sala: Sala) => {
+    guardarSala(sala);
+    dejarDeEscuchar.current();
+    setEstado({ tipo: 'esperando', sala });
+    dejarDeEscuchar.current = escucharVista(sala.partida, (vista) => setEstado({ tipo: 'jugando', sala, vista }));
+  }, []);
+
+  const entrarConCodigo = useCallback(
+    async (texto: string) => {
+      setEstado({ tipo: 'trabajando', texto: 'Entrando a la sala…' });
+      const r = await unirseConCodigo(texto);
+      if (r.ok) seguirSala(r.valor);
+      else setEstado({ tipo: 'elegir', error: r.error });
+    },
+    [seguirSala],
+  );
 
   const conectar = useCallback(async () => {
     setEstado({ tipo: 'conectando' });
     const servidor = await consultarServidor();
-    if (servidor !== 'despierto') {
-      setEstado({ tipo: servidor });
-      return;
+    if (servidor !== 'despierto') return setEstado({ tipo: servidor });
+    const entrada = await entrarSinRegistro();
+    if (!entrada.ok) return setEstado(desdeEntrada(entrada));
+    // ¿Venía con un link de invitación? Entra directo.
+    if (codigoInicial) {
+      onCodigoUsado();
+      return entrarConCodigo(codigoInicial);
     }
-    setEstado(desdeEntrada(await entrarSinRegistro()));
-  }, []);
+    // ¿Había una sala abierta (se cortó la conexión, cerró la página)? La retoma.
+    const guardada = salaGuardada();
+    if (guardada && (guardada.silla === 0 || (await leerVista(guardada.partida)))) return seguirSala(guardada);
+    if (guardada) guardarSala(null);
+    setEstado({ tipo: 'elegir' });
+  }, [codigoInicial, onCodigoUsado, entrarConCodigo, seguirSala]);
 
+  // Conecta una sola vez al abrir la pantalla (en desarrollo React monta dos veces, y con el link de
+  // invitación eso intentaba sentarse dos veces).
+  const conectado = useRef(false);
   useEffect(() => {
-    void conectar();
-  }, [conectar]);
+    if (!conectado.current) {
+      conectado.current = true;
+      void conectar();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => dejarDeEscuchar.current(), []);
+
+  async function crear() {
+    setEstado({ tipo: 'trabajando', texto: 'Creando la sala…' });
+    const r = await crearSala({ puntosPorChico: 30, conFlor: false });
+    if (r.ok) seguirSala(r.valor);
+    else setEstado({ tipo: 'elegir', error: r.error });
+  }
+
+  function salirDeLaSala() {
+    dejarDeEscuchar.current();
+    guardarSala(null);
+    setEstado({ tipo: 'elegir' });
+  }
+
+  async function copiar(texto: string) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      // Sin portapapeles (página no segura): el link queda a la vista para copiarlo a mano.
+    }
+  }
 
   return (
     <main className="pantalla online">
@@ -45,14 +131,33 @@ export function Online({ onVolver, onJugarContraLaMaquina }: { onVolver: () => v
 
       <section className="cartel" aria-live="polite">
         {estado.tipo === 'conectando' && <p>Conectando con el servidor…</p>}
+        {estado.tipo === 'trabajando' && <p>{estado.texto}</p>}
 
-        {estado.tipo === 'listo' && (
+        {estado.tipo === 'elegir' && (
           <>
             <p className="estado-online listo">Conectado</p>
+            <p>Creá una sala y mandale el link a un amigo, o entrá con el código que te pasaron.</p>
+            {estado.error && <p className="error-online">{estado.error}</p>}
+          </>
+        )}
+
+        {estado.tipo === 'esperando' && (
+          <>
+            <p className="nota">Código de la sala</p>
+            <p className="codigo-sala">{estado.sala.codigo}</p>
+            <p>Esperando a tu amigo… Mandale el link o decile el código.</p>
+            <p className="link-sala">{linkDeSala(estado.sala.codigo)}</p>
+          </>
+        )}
+
+        {estado.tipo === 'jugando' && (
+          <>
+            <p className="estado-online listo">¡Están los dos!</p>
             <p>
-              Entraste sin registrarte. Muy pronto vas a poder crear una sala y mandarle el link a un amigo para jugar.
+              La partida ya corre en el servidor: {estado.vista.jugadorMano === estado.vista.yo ? 'sos mano' : 'sos pie'} y
+              tenés {estado.vista.misCartas.length} cartas. La mesa online llega en la próxima etapa.
             </p>
-            <p className="nota">Tu número de jugador: {estado.idJugador.slice(0, 8)}</p>
+            <p className="nota">Sala {estado.sala.codigo}</p>
           </>
         )}
 
@@ -65,21 +170,18 @@ export function Online({ onVolver, onJugarContraLaMaquina }: { onVolver: () => v
             </p>
           </>
         )}
-
         {estado.tipo === 'sinConfigurar' && (
           <>
             <p className="estado-online dormido">El online no está configurado</p>
             <p>Esta versión del juego no tiene servidor. El juego contra la máquina anda igual.</p>
           </>
         )}
-
         {estado.tipo === 'anonimoApagado' && (
           <>
             <p className="estado-online dormido">No se puede entrar sin registrarse</p>
             <p>El servidor tiene apagada la entrada sin registro. Hay que activarla en Supabase.</p>
           </>
         )}
-
         {estado.tipo === 'error' && (
           <>
             <p className="estado-online dormido">No se pudo conectar</p>
@@ -88,7 +190,66 @@ export function Online({ onVolver, onJugarContraLaMaquina }: { onVolver: () => v
         )}
       </section>
 
-      {estado.tipo !== 'conectando' && estado.tipo !== 'listo' && (
+      {estado.tipo === 'elegir' && (
+        <div className="botones-pantalla">
+          <button className="boton principal" onClick={() => void crear()}>
+            Crear sala
+          </button>
+          <form
+            className="entrar-codigo"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (normalizarCodigo(codigo).length === 5) void entrarConCodigo(codigo);
+            }}
+          >
+            <label htmlFor="codigo-sala">¿Te pasaron un código?</label>
+            <div className="fila-codigo">
+              <input
+                id="codigo-sala"
+                value={codigo}
+                onChange={(e) => setCodigo(normalizarCodigo(e.target.value))}
+                placeholder="K7MPX"
+                autoCapitalize="characters"
+                autoComplete="off"
+                inputMode="text"
+                maxLength={5}
+              />
+              <button className="boton" type="submit" disabled={normalizarCodigo(codigo).length !== 5}>
+                Entrar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {estado.tipo === 'esperando' && (
+        <div className="botones-pantalla">
+          <a
+            className="boton principal"
+            href={`https://wa.me/?text=${encodeURIComponent(`¿Jugamos un truco? Entrá acá: ${linkDeSala(estado.sala.codigo)} (código ${estado.sala.codigo})`)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Mandar por WhatsApp
+          </a>
+          <button className="boton" onClick={() => void copiar(linkDeSala(estado.sala.codigo))}>
+            {copiado ? '¡Copiado!' : 'Copiar el link'}
+          </button>
+          <button className="enlace" onClick={salirDeLaSala}>
+            Cancelar la sala
+          </button>
+        </div>
+      )}
+
+      {estado.tipo === 'jugando' && (
+        <div className="botones-pantalla">
+          <button className="enlace" onClick={salirDeLaSala}>
+            Salir de la sala
+          </button>
+        </div>
+      )}
+
+      {['dormido', 'sinConfigurar', 'anonimoApagado', 'error'].includes(estado.tipo) && (
         <div className="botones-pantalla">
           <button className="boton principal" onClick={() => void conectar()}>
             Reintentar

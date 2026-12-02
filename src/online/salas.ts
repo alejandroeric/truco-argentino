@@ -1,0 +1,127 @@
+// Salas online (Fase 5c): crear una sala con código, entrar con el código o el link, y enterarse
+// al instante de cada jugada (tiempo real de Supabase, que respeta las reglas RLS: cada uno recibe
+// solo los cambios de SU vista). Toda jugada pasa por la función "partida" del servidor.
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { Accion, Config, VistaJugador } from '../motor';
+import { supabase } from './conexion';
+
+export interface Sala {
+  partida: string;
+  codigo: string;
+  silla: 0 | 1;
+}
+
+export type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string };
+
+const CLAVE_SALA = 'truco.online.sala';
+
+/** La sala en la que estabas, para retomarla si se cortó la conexión o cerraste la página. */
+export function salaGuardada(): Sala | null {
+  try {
+    const s = globalThis.localStorage?.getItem(CLAVE_SALA);
+    return s ? (JSON.parse(s) as Sala) : null;
+  } catch {
+    return null;
+  }
+}
+export function guardarSala(s: Sala | null): void {
+  if (s) globalThis.localStorage?.setItem(CLAVE_SALA, JSON.stringify(s));
+  else globalThis.localStorage?.removeItem(CLAVE_SALA);
+}
+
+/** El link para invitar: abre el juego y entra directo a la sala. */
+export function linkDeSala(codigo: string, origen = globalThis.location?.origin ?? ''): string {
+  return `${origen}/?sala=${encodeURIComponent(codigo)}`;
+}
+
+/** Normaliza lo que escribe el amigo: mayúsculas, sin espacios. */
+export function normalizarCodigo(texto: string): string {
+  return texto.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 5);
+}
+
+async function llamar<T>(cli: SupabaseClient, pedido: object): Promise<Resultado<T>> {
+  const { data, error } = await cli.functions.invoke('partida', { body: pedido });
+  if (error) {
+    // El cuerpo del error trae el mensaje en castellano que arma la función.
+    let mensaje = 'No se pudo hablar con el servidor';
+    try {
+      const cuerpo = await (error as { context?: Response }).context?.json();
+      if (cuerpo?.error) mensaje = cuerpo.error;
+    } catch {
+      /* se queda el mensaje genérico */
+    }
+    return { ok: false, error: mensaje };
+  }
+  return { ok: true, valor: data as T };
+}
+
+export async function crearSala(config: Config, cli = supabase()): Promise<Resultado<Sala>> {
+  if (!cli) return { ok: false, error: 'El online no está configurado' };
+  const r = await llamar<{ partida: string }>(cli, { tipo: 'crear', config });
+  if (!r.ok) return r;
+  const { data } = await cli.from('partidas').select('codigo').eq('id', r.valor.partida).single();
+  if (!data) return { ok: false, error: 'No se encontró la sala recién creada' };
+  return { ok: true, valor: { partida: r.valor.partida, codigo: data.codigo, silla: 0 } };
+}
+
+export async function unirseConCodigo(codigo: string, cli = supabase()): Promise<Resultado<Sala>> {
+  if (!cli) return { ok: false, error: 'El online no está configurado' };
+  const limpio = normalizarCodigo(codigo);
+  const { data: partida } = await cli.rpc('buscar_sala', { p_codigo: limpio });
+  if (!partida) return { ok: false, error: 'No hay ninguna sala esperando con ese código' };
+  const r = await llamar<{ partida: string; silla: 0 | 1 }>(cli, { tipo: 'unirse', partida });
+  if (!r.ok) return r;
+  return { ok: true, valor: { partida: r.valor.partida, codigo: limpio, silla: r.valor.silla } };
+}
+
+/** Lo que ves desde tu silla ahora (null si la partida todavía no empezó). */
+export async function leerVista(partida: string, cli = supabase()): Promise<{ vista: VistaJugador; version: number } | null> {
+  if (!cli) return null;
+  const { data } = await cli.from('vistas').select('vista, version').eq('partida_id', partida).maybeSingle();
+  return data ? { vista: data.vista as VistaJugador, version: data.version } : null;
+}
+
+export async function jugar(partida: string, accion: Accion, cli = supabase()): Promise<Resultado<VistaJugador>> {
+  if (!cli) return { ok: false, error: 'El online no está configurado' };
+  const r = await llamar<{ vista: VistaJugador }>(cli, { tipo: 'jugar', partida, accion });
+  return r.ok ? { ok: true, valor: r.valor.vista } : r;
+}
+
+/**
+ * Escucha tu vista en tiempo real: avisa cada vez que cambia (jugó el otro, empezó la partida).
+ * Si la conexión se corta y vuelve, relee la vista del servidor para no perderse nada.
+ * Devuelve la función para dejar de escuchar.
+ */
+export function escucharVista(
+  partida: string,
+  alCambiar: (vista: VistaJugador, version: number) => void,
+  cli = supabase(),
+): () => void {
+  if (!cli) return () => {};
+  let ultima = -1;
+  const avisar = (vista: VistaJugador, version: number) => {
+    if (version <= ultima) return;
+    ultima = version;
+    alCambiar(vista, version);
+  };
+  const releer = () => void leerVista(partida, cli).then((v) => v && avisar(v.vista, v.version));
+  const canal: RealtimeChannel = cli
+    .channel(`vista-${partida}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'vistas', filter: `partida_id=eq.${partida}` }, (cambio) => {
+      const fila = cambio.new as { vista?: VistaJugador; version?: number };
+      if (fila.vista && typeof fila.version === 'number') avisar(fila.vista, fila.version);
+    })
+    // También la partida: cuando el amigo se sienta cambia de "esperando" a "jugando", y ahí se
+    // relee la vista (el primer aviso de la vista no siempre llega).
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'partidas', filter: `id=eq.${partida}` }, releer)
+    .subscribe((estado) => {
+      if (estado === 'SUBSCRIBED') releer();
+    });
+  globalThis.addEventListener?.('online', releer);
+  globalThis.document?.addEventListener('visibilitychange', releer);
+  return () => {
+    globalThis.removeEventListener?.('online', releer);
+    globalThis.document?.removeEventListener('visibilitychange', releer);
+    void cli.removeChannel(canal);
+  };
+}

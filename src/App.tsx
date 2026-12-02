@@ -39,12 +39,24 @@ type Pantalla =
 
 const inicial = cargar(almacenamientoNavegador);
 
+/** Link de invitación (?sala=CODIGO): se lee una vez y se saca de la barra de direcciones. */
+const salaDelLink = (() => {
+  const codigo = new URLSearchParams(globalThis.location?.search ?? '').get('sala');
+  if (codigo) globalThis.history?.replaceState(null, '', globalThis.location.pathname);
+  return codigo;
+})();
+
 export function App() {
   const [datos, setDatos] = useState<Datos>(inicial.datos);
   const [aviso, setAviso] = useState<string | null>(inicial.aviso);
   const [efectos, setEfectos] = useState<AjustesEfectos>(() => cargarAjustes(almacenamientoNavegador));
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: inicial.datos.perfiles.length > 0 ? 'inicio' : 'nuevo' });
   const perfil = datos.perfiles.find((p) => p.id === datos.ultimoPerfil) ?? null;
+  // Si entró con un link de invitación, apenas elige (o crea) su jugador va directo a la sala.
+  const [codigoPendiente, setCodigoPendiente] = useState<string | null>(salaDelLink);
+  useEffect(() => {
+    if (codigoPendiente && pantalla.tipo === 'menu') setPantalla({ tipo: 'online' });
+  }, [codigoPendiente, pantalla.tipo]);
 
   // Sonido: se desbloquea con el primer toque; el murmullo del café suena solo en la mesa.
   useEffect(() => escucharDesbloqueo(), []);
@@ -127,7 +139,14 @@ export function App() {
         />
       );
     case 'online':
-      return <Online onVolver={() => irA({ tipo: 'menu' })} onJugarContraLaMaquina={() => irA({ tipo: 'preparar' })} />;
+      return (
+        <Online
+          codigoInicial={codigoPendiente}
+          onCodigoUsado={() => setCodigoPendiente(null)}
+          onVolver={() => irA({ tipo: 'menu' })}
+          onJugarContraLaMaquina={() => irA({ tipo: 'preparar' })}
+        />
+      );
     case 'estadisticas':
       return <Estadisticas perfil={perfil} onVolver={() => irA({ tipo: 'menu' })} />;
     case 'ajustes':
