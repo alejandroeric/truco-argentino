@@ -4,11 +4,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VistaJugador } from '../motor';
 import { consultarServidor, entrarSinRegistro, type ResultadoEntrada } from '../online/conexion';
+import { Mesa } from '../mesa/Mesa';
+import type { Perfil } from '../perfil/almacen';
+import type { AjustesEfectos } from '../perfil/ajustes';
 import {
   crearSala,
   escucharVista,
   guardarSala,
+  jugar,
+  leerRival,
   leerVista,
+  presentarme,
+  type PerfilEnSala,
   linkDeSala,
   normalizarCodigo,
   salaGuardada,
@@ -33,11 +40,15 @@ function desdeEntrada(r: Exclude<ResultadoEntrada, { ok: true }>): Estado {
 }
 
 export function Online({
+  perfil,
+  efectos,
   codigoInicial,
   onCodigoUsado,
   onVolver,
   onJugarContraLaMaquina,
 }: {
+  perfil: Perfil;
+  efectos: AjustesEfectos;
   /** Código que vino en el link de invitación: entra directo. */
   codigoInicial: string | null;
   onCodigoUsado: () => void;
@@ -48,14 +59,42 @@ export function Online({
   const [codigo, setCodigo] = useState('');
   const [copiado, setCopiado] = useState(false);
   const dejarDeEscuchar = useRef<() => void>(() => {});
+  const [rival, setRival] = useState<PerfilEnSala | null>(null);
 
   /** Ya en una sala: escucha en tiempo real hasta que empiece (y después, cada jugada). */
-  const seguirSala = useCallback((sala: Sala) => {
-    guardarSala(sala);
-    dejarDeEscuchar.current();
-    setEstado({ tipo: 'esperando', sala });
-    dejarDeEscuchar.current = escucharVista(sala.partida, (vista) => setEstado({ tipo: 'jugando', sala, vista }));
-  }, []);
+  const seguirSala = useCallback(
+    (sala: Sala) => {
+      guardarSala(sala);
+      dejarDeEscuchar.current();
+      setEstado({ tipo: 'esperando', sala });
+      void presentarme(sala.partida, perfil.nombre, perfil.retrato);
+      // Hasta que empieza la partida; de ahí en adelante escucha la mesa.
+      dejarDeEscuchar.current = escucharVista(sala.partida, (vista) => {
+        dejarDeEscuchar.current();
+        setEstado({ tipo: 'jugando', sala, vista });
+      });
+    },
+    [perfil.nombre, perfil.retrato],
+  );
+
+  // Ya en juego: quién es el rival (se presenta apenas entra; se reintenta un ratito).
+  const salaEnJuego = estado.tipo === 'jugando' ? estado.sala : null;
+  useEffect(() => {
+    if (!salaEnJuego) return;
+    let vivo = true;
+    let intentos = 0;
+    const buscar = async () => {
+      const r = await leerRival(salaEnJuego);
+      if (!vivo) return;
+      if (r) setRival(r);
+      else if (++intentos < 15) setTimeout(() => void buscar(), 1000);
+      else setRival({ nombre: 'Tu amigo', retrato: 'tanguero' });
+    };
+    void buscar();
+    return () => {
+      vivo = false;
+    };
+  }, [salaEnJuego]);
 
   const entrarConCodigo = useCallback(
     async (texto: string) => {
@@ -118,6 +157,35 @@ export function Online({
     } catch {
       // Sin portapapeles (página no segura): el link queda a la vista para copiarlo a mano.
     }
+  }
+
+  if (estado.tipo === 'jugando' && rival) {
+    const sala = estado.sala;
+    return (
+      <Mesa
+        key={sala.partida}
+        config={estado.vista.config}
+        rival={{ retrato: rival.retrato, personalidad: 'laTurca' }}
+        retratoJugador={perfil.retrato}
+        reverso={perfil.reverso}
+        efectos={efectos}
+        onTerminar={() => {}}
+        onSalir={() => {
+          guardarSala(null);
+          setRival(null);
+          setEstado({ tipo: 'elegir' });
+        }}
+        online={{
+          vistaInicial: estado.vista,
+          nombreRival: rival.nombre || 'Tu amigo',
+          jugar: async (accion) => {
+            const r = await jugar(sala.partida, accion);
+            return r.ok ? r.valor : r.error;
+          },
+          escuchar: (alCambiar) => escucharVista(sala.partida, (vista) => alCambiar(vista)),
+        }}
+      />
+    );
   }
 
   return (

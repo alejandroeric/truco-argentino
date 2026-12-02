@@ -35,6 +35,24 @@ import { sonido } from '../sonido/motor';
 import { dichoDeAccion, ganaDiciendo, Locutor, momentosDe, type Dicho } from '../sonido/locutor';
 import { archivoCanto } from '../sonido/guion';
 import { etiquetaAccion, fraseDeAccion, lineasDelResumen } from './textos';
+import { girarVista, partidoDesdeVista } from '../online/vistaAparente';
+
+/**
+ * Para jugar online (Fase 5d): la partida vive en el servidor. La mesa recibe tu vista, manda tus
+ * jugadas y escucha las del rival. Sin esto, juega contra la máquina como siempre.
+ */
+export interface FuenteOnline {
+  /** Lo que ves desde tu silla, tal como lo manda el servidor (puede ser la silla 0 o la 1). */
+  vistaInicial: VistaJugador;
+  /** Manda tu jugada; devuelve tu vista nueva, o el mensaje de error del servidor. */
+  jugar: (accion: Accion) => Promise<VistaJugador | string>;
+  /** Avisa cada vez que cambia tu vista (jugó el otro). Devuelve cómo dejar de escuchar. */
+  escuchar: (alCambiar: (vista: VistaJugador) => void) => () => void;
+  /** El nombre que eligió tu amigo. */
+  nombreRival: string;
+}
+
+const aparente = (v: VistaJugador): Partido => partidoDesdeVista(girarVista(v));
 
 const YO: Jugador = 0;
 const RIVAL: Jugador = 1;
@@ -48,9 +66,11 @@ export function Mesa({
   efectos,
   onTerminar,
   onSalir,
+  online,
 }: {
   config: Config;
-  configIA: ConfigIA;
+  /** Solo contra la máquina. */
+  configIA?: ConfigIA;
   rival: Rival;
   /** Tu personaje: con su voz se oyen tus cantos. */
   retratoJugador: IdRetrato;
@@ -60,8 +80,10 @@ export function Mesa({
   /** Se llama una sola vez cuando termina el partido. */
   onTerminar: (gane: boolean) => void;
   onSalir: () => void;
+  online?: FuenteOnline;
 }) {
   const [partido, setPartido] = useState<Partido>(() => {
+    if (online) return aparente(online.vistaInicial);
     const p = crearPartido(config, semillaSegura());
     // Solo en desarrollo: ?puntos=29-29 arranca con ese tanteador, para probar el final de un chico.
     const puntos = import.meta.env.DEV ? new URLSearchParams(location.search).get('puntos')?.match(/^(\d+)-(\d+)$/) : null;
@@ -69,7 +91,11 @@ export function Mesa({
     return p;
   });
   const [historial, setHistorial] = useState<string[]>([]);
-  const ia = useRef<JugadorIA>(new JugadorIA(configIA, semillaSegura()));
+  const ia = useRef<JugadorIA>(new JugadorIA(configIA ?? { dificultad: 'canchero', personalidad: 'laTurca' }, semillaSegura()));
+  /** El estado más reciente, para lo que llega del servidor fuera del render. */
+  const partidoActual = useRef(partido);
+  partidoActual.current = partido;
+  const [errorOnline, setErrorOnline] = useState<string | null>(null);
   /** Lo que pensó el rival en esta mano: se muestra recién cuando termina. */
   const pensamientos = useRef<string[]>([]);
   const manoRevisada = useRef(0);
@@ -119,8 +145,27 @@ export function Mesa({
   }
 
   function aplicar(j: Jugador, accion: Accion, versoElegido?: Dicho) {
+    if (online) {
+      // Online: la jugada la valida y la aplica el servidor; acá se presenta cuando vuelve.
+      if (j !== YO) return;
+      setErrorOnline(null);
+      void online.jugar(accion).then((r) => {
+        if (typeof r === 'string') {
+          if (accion.tipo !== 'repartir') setErrorOnline(r); // repartir lo puede hacer cualquiera: si ganó el otro, listo
+          return;
+        }
+        presentar(partidoActual.current, aparente(r), YO, accion, versoElegido);
+      });
+      return;
+    }
     const r = aplicarAccion(partido, j, accion);
     if (!r.ok) return;
+    presentar(partido, r.partido, j, accion, versoElegido);
+  }
+
+  /** Voces, sonidos, carteles e historial de una jugada (de cualquiera de los dos), y el estado nuevo. */
+  function presentar(partido: Partido, despues: Partido, j: Jugador, accion: Accion, versoElegido?: Dicho) {
+    const r = { partido: despues };
     if (j === YO) {
       setConTruco(false);
       setEligiendoVerso(false);
@@ -128,7 +173,11 @@ export function Mesa({
     // Voz: el verso (que ya incluye el canto) o el canto solo; después, quizás, una frase del rival.
     const dichos: (Dicho & { globo: boolean })[] = [];
     const verso =
-      j === YO ? (versoElegido ?? null) : locutor.current.versoDeLaIA(partido, j, accion, esMujer(retratoJugador), r.partido);
+      j === YO
+        ? (versoElegido ?? null)
+        : online
+          ? null
+          : locutor.current.versoDeLaIA(partido, j, accion, esMujer(retratoJugador), r.partido);
     if (verso) dichos.push({ ...verso, globo: true });
     else {
       const canto = dichoDeAccion(partido, j, accion, etiquetaAccion(partido, accion));
@@ -183,6 +232,25 @@ export function Mesa({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Online: las jugadas del rival llegan del servidor. Se leen del historial de la mano para que
+  // suenen su canto y sus efectos como contra la máquina.
+  useEffect(() => {
+    if (!online) return;
+    return online.escuchar((vista) => {
+      const antes = partidoActual.current;
+      const nuevo = aparente(vista);
+      const mismaMano = nuevo.manoActual.numero === antes.manoActual.numero;
+      const delRival = mismaMano
+        ? nuevo.manoActual.historial.slice(antes.manoActual.historial.length).filter((e) => e.jugador === RIVAL)
+        : [];
+      const ultima = delRival[delRival.length - 1];
+      if (ultima) presentar(antes, nuevo, RIVAL, ultima.accion);
+      else setPartido(nuevo);
+    });
+    // Una sola suscripción por mesa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // El globo dura según lo largo del texto (para que se llegue a leer).
   useEffect(() => {
     if (!globo) return;
@@ -198,14 +266,14 @@ export function Mesa({
   }, [cartel]);
 
   function repartir() {
-    ia.current.aprender(vistaDelJugador(partido, RIVAL)); // aprende con lo que se vio, incluido si mostraste
+    if (!online) ia.current.aprender(vistaDelJugador(partido, RIVAL)); // aprende con lo que se vio, incluido si mostraste
     pensamientos.current = [];
     aplicar(YO, { tipo: 'repartir' });
   }
 
   // Turno del rival: decide con su propia vista, después de una pausa que varía.
   useEffect(() => {
-    if (quienActua(partido) !== RIVAL || hablando) return; // espera a que termine de hablar
+    if (online || quienActua(partido) !== RIVAL || hablando) return; // espera a que termine de hablar
     const pausa = 500 + Math.random() * 900;
     const t = setTimeout(() => {
       const accion = ia.current.decidir(vistaDelJugador(partido, RIVAL));
@@ -218,7 +286,7 @@ export function Mesa({
   // Al terminar la mano, el rival decide si muestra sus cartas para boquear (una sola vez).
   useEffect(() => {
     const m = partido.manoActual;
-    if (!m.resumen || manoRevisada.current === m.numero) return;
+    if (online || !m.resumen || manoRevisada.current === m.numero) return;
     manoRevisada.current = m.numero;
     if (ia.current.quiereMostrar(vistaDelJugador(partido, RIVAL))) {
       pensamientos.current.push('Mostrar cartas: le ganó mintiendo y te boquea');
@@ -270,8 +338,8 @@ export function Mesa({
   const mostrarRevelacion = mereceRevelacion(partido) && revelada !== v.numeroDeMano;
   const enEspera = v.actua === RIVAL;
   const objetivo = config.puntosPorChico;
-  const apodo = retrato(rival.retrato).apodo;
-  const pronombre = apodo.startsWith('La ') ? 'ella' : 'él';
+  const apodo = online ? online.nombreRival : retrato(rival.retrato).apodo;
+  const pronombre = retrato(rival.retrato).apodo.startsWith('La ') ? 'ella' : 'él';
 
   return (
     // Mantener apretada una carta no abre el menú de Android (guardar imagen, etc.).
@@ -282,7 +350,7 @@ export function Mesa({
           <Retrato id={rival.retrato} ancho={52} redondo decorativo />
           <div>
             <p className="apodo">{apodo}</p>
-            <p className="detalle">{enEspera ? 'pensando…' : NOMBRES_DIFICULTAD[configIA.dificultad]}</p>
+            <p className="detalle">{enEspera ? 'pensando…' : online ? 'Online' : NOMBRES_DIFICULTAD[configIA?.dificultad ?? 'canchero']}</p>
           </div>
         </div>
         <div className="anotador" aria-label="Anotador">
@@ -335,6 +403,11 @@ export function Mesa({
       <p className={`estado ${enEspera ? 'espera' : ''}`} role="status">
         {elegida && v.fase === 'jugando' && v.actua === YO ? 'Tocala de nuevo o arrastrala al paño para jugarla.' : textoDeEstado(partido, v)}
       </p>
+      {errorOnline && (
+        <p className="estado error-online" role="alert">
+          {errorOnline}
+        </p>
+      )}
 
       <section className="mi-mano" aria-label="Tus cartas">
         {v.jugadorMano === YO && <Mazo reverso={reverso} texto="Mazo: sos mano y jugás primero" />}

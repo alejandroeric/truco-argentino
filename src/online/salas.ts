@@ -4,6 +4,7 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type { Accion, Config, VistaJugador } from '../motor';
 import { supabase } from './conexion';
+import type { IdRetrato } from '../arte/catalogo';
 
 export interface Sala {
   partida: string;
@@ -124,4 +125,21 @@ export function escucharVista(
     globalThis.document?.removeEventListener('visibilitychange', releer);
     void cli.removeChannel(canal);
   };
+}
+
+export interface PerfilEnSala {
+  nombre: string;
+  retrato: IdRetrato;
+}
+
+/** Te presentás en la sala: tu nombre y tu personaje, para que el otro te vea y te oiga. */
+export async function presentarme(partida: string, nombre: string, retrato: IdRetrato, cli = supabase()): Promise<void> {
+  await cli?.rpc('presentarme', { p_partida: partida, p_nombre: nombre, p_retrato: retrato });
+}
+
+/** Quién es el rival (null si todavía no se presentó). */
+export async function leerRival(sala: Sala, cli = supabase()): Promise<PerfilEnSala | null> {
+  if (!cli) return null;
+  const { data } = await cli.from('partidas').select('perfil0, perfil1').eq('id', sala.partida).maybeSingle();
+  return ((sala.silla === 0 ? data?.perfil1 : data?.perfil0) as PerfilEnSala | null) ?? null;
 }

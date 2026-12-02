@@ -141,6 +141,8 @@ export function App() {
     case 'online':
       return (
         <Online
+          perfil={perfil}
+          efectos={efectos}
           codigoInicial={codigoPendiente}
           onCodigoUsado={() => setCodigoPendiente(null)}
           onVolver={() => irA({ tipo: 'menu' })}
