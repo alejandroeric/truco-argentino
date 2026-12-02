@@ -5,12 +5,17 @@
 //   { tipo: 'crear', config }              → crea la partida; vos te sentás en la silla 0
 //   { tipo: 'unirse', partida }            → te sentás en la silla 1; el servidor mezcla y reparte
 //   { tipo: 'jugar', partida, accion }     → valida la jugada con el motor y la guarda
+//   { tipo: 'reclamar', partida }          → el otro no juega hace 30 s: el servidor juega por él
+//                                            (se va al mazo). 4 veces seguidas (2 min) = abandono.
 //
 // El partido completo (cartas de los dos y semilla) queda en partidas_secreto, que solo se lee con
 // la service role (que Supabase le da a esta función y nunca sale del servidor). A cada jugador se
 // le guarda solo su vista: lo que ve desde su silla.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import { accionesLegales, aplicarAccion, crearPartido, mismaAccion, semillaSegura, vistaDelJugador } from './motor.js';
+import { accionesLegales, aplicarAccion, crearPartido, mismaAccion, quienActua, semillaSegura, vistaDelJugador } from './motor.js';
+
+const PLAZO_MS = 30_000;
+const VENCIMIENTOS_PARA_ABANDONO = 4; // 4 x 30 s = 2 minutos sin aparecer
 
 type Jugador = 0 | 1;
 const CABECERAS = {
@@ -116,11 +121,54 @@ Deno.serve(async (req) => {
       if (!legal) return responder(400, { error: 'Jugada no permitida' });
       const r = aplicarAccion(secreto!.estado, silla, legal);
       if (!r.ok) return responder(400, { error: 'Jugada no permitida', detalle: r.error });
+      // Jugó: se le borran los vencimientos de tiempo.
+      const venc: [number, number] = [...(secreto!.estado.vencimientos ?? [0, 0])] as [number, number];
+      venc[silla] = 0;
+      r.partido.vencimientos = venc;
       const terminada = r.partido.ganador !== null;
       if (!(await guardar(id, fila.version, r.partido, terminada ? 'terminada' : 'jugando'))) {
         return responder(409, { error: 'El otro jugó primero; actualizá y probá de nuevo' });
       }
       return responder(200, { vista: vistaDelJugador(r.partido, silla) });
+    }
+
+    if (pedido.tipo === 'reclamar') {
+      const silla: Jugador | null = fila.jugador0 === yo ? 0 : fila.jugador1 === yo ? 1 : null;
+      if (silla === null) return responder(403, { error: 'No jugás en esta partida' });
+      if (fila.estado !== 'jugando') return responder(409, { error: 'La partida no está en juego' });
+      const { data: secreto } = await servidor.from('partidas_secreto').select('estado').eq('partida_id', id).single();
+      const estado = secreto!.estado;
+      const actua = quienActua(estado);
+      if (actua === null || actua === silla) return responder(409, { error: 'No hay tiempo vencido' });
+      // El reloj es el del servidor: la hora de la última jugada guardada.
+      const pasaron = Date.now() - new Date(fila.actualizada).getTime();
+      if (pasaron < PLAZO_MS) return responder(409, { error: 'Todavía tiene tiempo', faltanMs: PLAZO_MS - pasaron });
+      const venc: [number, number] = [...(estado.vencimientos ?? [0, 0])] as [number, number];
+      venc[actua] += 1;
+      // deno-lint-ignore no-explicit-any
+      let nuevo: any;
+      if (venc[actua] >= VENCIMIENTOS_PARA_ABANDONO) {
+        // 2 minutos sin aparecer: abandonó y gana el que se quedó.
+        nuevo = structuredClone(estado);
+        nuevo.ganador = silla;
+        nuevo.abandono = actua;
+      } else {
+        // Juega por él lo que menos compromete: irse al mazo (o "son buenas", o "no quiero").
+        const legales = accionesLegales(estado, actua);
+        const porTiempo =
+          legales.find((a) => a.tipo === 'irseAlMazo') ??
+          legales.find((a) => a.tipo === 'sonBuenas') ??
+          legales.find((a) => a.tipo === 'noQuiero') ??
+          legales[0];
+        const r = aplicarAccion(estado, actua, porTiempo);
+        if (!r.ok) return responder(500, { error: 'No se pudo jugar por tiempo' });
+        nuevo = r.partido;
+      }
+      nuevo.vencimientos = venc;
+      if (!(await guardar(id, fila.version, nuevo, nuevo.ganador !== null ? 'terminada' : 'jugando'))) {
+        return responder(409, { error: 'Justo jugó' });
+      }
+      return responder(200, { ok: true, abandono: venc[actua] >= VENCIMIENTOS_PARA_ABANDONO });
     }
 
     return responder(400, { error: 'Pedido desconocido' });

@@ -743,3 +743,31 @@
     width: 42px;
   }
 }
+
+/* Online: cuenta regresiva de los últimos 10 segundos */
+.cuenta-regresiva {
+  color: var(--celeste);
+  font-weight: 700;
+}
+.cuenta-regresiva.mia {
+  color: var(--amarillo);
+  animation: latido 1s ease-in-out infinite;
+}
+@keyframes latido {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cuenta-regresiva.mia {
+    animation: none;
+  }
+}
+
+/* Online: frases rápidas */
+.frases-rapidas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}

@@ -36,6 +36,7 @@ import { dichoDeAccion, ganaDiciendo, Locutor, momentosDe, type Dicho } from '..
 import { archivoCanto } from '../sonido/guion';
 import { etiquetaAccion, fraseDeAccion, lineasDelResumen } from './textos';
 import { girarVista, partidoDesdeVista } from '../online/vistaAparente';
+import { FRASES_RAPIDAS, type MensajeSala } from '../online/salas';
 
 /**
  * Para jugar online (Fase 5d): la partida vive en el servidor. La mesa recibe tu vista, manda tus
@@ -50,7 +51,18 @@ export interface FuenteOnline {
   escuchar: (alCambiar: (vista: VistaJugador) => void) => () => void;
   /** El nombre que eligió tu amigo. */
   nombreRival: string;
+  /** El rival no jugó en 30 s: pedirle al servidor que juegue por él. */
+  reclamarTiempo: () => Promise<{ ok: true } | { ok: false; faltanMs?: number }>;
+  /** Canal de mensajes de la sala: frases rápidas, versos y revancha. */
+  abrirCanal: (alRecibir: (m: MensajeSala) => void) => { enviar: (m: MensajeSala) => void; cerrar: () => void };
+  /** Al terminar: crea la sala de la revancha y le avisa al otro. */
+  pedirRevancha: (enviar: (m: MensajeSala) => void) => void;
+  /** El otro pidió revancha: entrar a su sala. */
+  aceptarRevancha: (codigo: string) => void;
 }
+
+/** Segundos por jugada online (el servidor controla lo mismo con su reloj). */
+const PLAZO_ONLINE = 30;
 
 const aparente = (v: VistaJugador): Partido => partidoDesdeVista(girarVista(v));
 
@@ -96,6 +108,23 @@ export function Mesa({
   const partidoActual = useRef(partido);
   partidoActual.current = partido;
   const [errorOnline, setErrorOnline] = useState<string | null>(null);
+  /** Online: canal de mensajes (frases, versos, revancha), hoja de frases y revancha pedida por el otro. */
+  const canal = useRef<{ enviar: (m: MensajeSala) => void; cerrar: () => void } | null>(null);
+  const [eligiendoFrase, setEligiendoFrase] = useState(false);
+  const [revanchaDe, setRevanchaDe] = useState<string | null>(null);
+  /** Online: cuándo empezó el turno actual (cada cambio de la partida lo reinicia) y la hora. */
+  const [inicioTurno, setInicioTurno] = useState(() => Date.now());
+  const [ahora, setAhora] = useState(() => Date.now());
+  const reclamando = useRef(false);
+  useEffect(() => {
+    setInicioTurno(Date.now());
+    reclamando.current = false;
+  }, [partido]);
+  useEffect(() => {
+    if (!online) return;
+    const t = setInterval(() => setAhora(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [online]);
   /** Lo que pensó el rival en esta mano: se muestra recién cuando termina. */
   const pensamientos = useRef<string[]>([]);
   const manoRevisada = useRef(0);
@@ -149,6 +178,8 @@ export function Mesa({
       // Online: la jugada la valida y la aplica el servidor; acá se presenta cuando vuelve.
       if (j !== YO) return;
       setErrorOnline(null);
+      // El verso le llega al otro por el canal de la sala, para que lo oiga con tu voz.
+      if (versoElegido) canal.current?.enviar({ tipo: 'verso', archivo: versoElegido.archivo, texto: versoElegido.texto });
       void online.jugar(accion).then((r) => {
         if (typeof r === 'string') {
           if (accion.tipo !== 'repartir') setErrorOnline(r); // repartir lo puede hacer cualquiera: si ganó el otro, listo
@@ -232,6 +263,19 @@ export function Mesa({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Online: lo que manda el otro por el canal de la sala.
+  useEffect(() => {
+    if (!online) return;
+    canal.current = online.abrirCanal((m) => {
+      if (m.tipo === 'frase') setGlobo({ quien: RIVAL, texto: m.texto, clave: Date.now() });
+      else if (m.tipo === 'verso') hablar([{ quien: RIVAL, archivo: m.archivo, texto: m.texto, globo: true }]);
+      else setRevanchaDe(m.codigo);
+    });
+    return () => canal.current?.cerrar();
+    // Un solo canal por mesa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Online: las jugadas del rival llegan del servidor. Se leen del historial de la mano para que
   // suenen su canto y sus efectos como contra la máquina.
   useEffect(() => {
@@ -250,6 +294,19 @@ export function Mesa({
     // Una sola suscripción por mesa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Online: si al rival se le venció el tiempo, se le pide al servidor que juegue por él. Si el
+  // servidor dice que todavía falta (los relojes no coinciden), se espera lo que dice.
+  useEffect(() => {
+    if (!online || restante === null || restante > -1 || v.actua !== RIVAL || reclamando.current) return;
+    reclamando.current = true;
+    void online.reclamarTiempo().then((r) => {
+      if (!r.ok) {
+        setInicioTurno(Date.now() - (PLAZO_ONLINE * 1000 - (r.faltanMs ?? 3000)));
+        reclamando.current = false;
+      }
+    });
+  });
 
   // El globo dura según lo largo del texto (para que se llegue a leer).
   useEffect(() => {
@@ -336,6 +393,8 @@ export function Mesa({
   const misPuntosEnvido = puntosDeEnvido(v.misCartasIniciales);
 
   const mostrarRevelacion = mereceRevelacion(partido) && revelada !== v.numeroDeMano;
+  // Online: cuenta regresiva del que tiene que jugar (se muestra en los últimos 10 segundos).
+  const restante = online && v.actua !== null ? Math.ceil(PLAZO_ONLINE - (ahora - inicioTurno) / 1000) : null;
   const enEspera = v.actua === RIVAL;
   const objetivo = config.puntosPorChico;
   const apodo = online ? online.nombreRival : retrato(rival.retrato).apodo;
@@ -403,6 +462,11 @@ export function Mesa({
       <p className={`estado ${enEspera ? 'espera' : ''}`} role="status">
         {elegida && v.fase === 'jugando' && v.actua === YO ? 'Tocala de nuevo o arrastrala al paño para jugarla.' : textoDeEstado(partido, v)}
       </p>
+      {restante !== null && restante <= 10 && restante >= 0 && (
+        <p className={`estado cuenta-regresiva ${v.actua === YO ? 'mia' : ''}`} role="timer" aria-live="polite">
+          {v.actua === YO ? `Te quedan ${restante} s` : `${apodo} tiene ${restante} s`}
+        </p>
+      )}
       {errorOnline && (
         <p className="estado error-online" role="alert">
           {errorOnline}
@@ -480,6 +544,11 @@ export function Mesa({
 
       <footer className="pie-mesa">
         <span className="nota">Tu envido: {misPuntosEnvido}</span>
+        {online && (
+          <button className="enlace" onClick={() => setEligiendoFrase(true)}>
+            Frases
+          </button>
+        )}
         <details className="historial">
           <summary>Lo que pasó</summary>
           <ol>
@@ -579,6 +648,57 @@ export function Mesa({
         <Revelacion v={v} apodo={apodo} reverso={reverso} onListo={() => setRevelada(v.numeroDeMano)} />
       )}
 
+      {eligiendoFrase && (
+        <section className="hoja" aria-label="Frases rápidas" onKeyDown={(e) => e.key === 'Escape' && setEligiendoFrase(false)}>
+          <h2>Decile algo</h2>
+          <div className="frases-rapidas">
+            {FRASES_RAPIDAS.map((texto) => (
+              <button
+                key={texto}
+                className="boton"
+                onClick={() => {
+                  canal.current?.enviar({ tipo: 'frase', texto });
+                  setGlobo({ quien: YO, texto, clave: Date.now() });
+                  setEligiendoFrase(false);
+                }}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
+          <button className="enlace" onClick={() => setEligiendoFrase(false)}>
+            Mejor no
+          </button>
+        </section>
+      )}
+      {online && revanchaDe && (
+        <section className="hoja" aria-label="Revancha">
+          <h2>{apodo} quiere la revancha</h2>
+          <div className="botones-hoja">
+            <button className="boton principal" onClick={() => online.aceptarRevancha(revanchaDe)}>
+              ¡Dale, revancha!
+            </button>
+            <button className="enlace" onClick={() => setRevanchaDe(null)}>
+              No, gracias
+            </button>
+          </div>
+        </section>
+      )}
+      {online && v.fase === 'partidoTerminado' && !v.resumen && (
+        <section className="hoja resumen" aria-label="Fin del partido">
+          <h2>{v.ganadorPartido === YO ? '¡Ganaste el partido!' : 'Perdiste el partido'}</h2>
+          <p>
+            {v.ganadorPartido === YO
+              ? `${apodo} estuvo más de 2 minutos sin jugar: abandonó.`
+              : 'Estuviste más de 2 minutos sin jugar: el partido se dio por abandonado.'}
+          </p>
+          <div className="botones-hoja">
+            <button className="boton principal" onClick={onSalir}>
+              Volver
+            </button>
+          </div>
+        </section>
+      )}
       {(v.fase === 'manoTerminada' || v.fase === 'partidoTerminado') && !mostrarRevelacion ? (
         <Resumen
           v={v}
@@ -589,6 +709,7 @@ export function Mesa({
           onSalir={onSalir}
           onAbandonar={abandonar}
           apodo={apodo}
+          onRevancha={online && canal.current ? () => online.pedirRevancha(canal.current!.enviar) : undefined}
         />
       ) : null}
     </main>
@@ -651,6 +772,7 @@ function Resumen({
   onSalir,
   onAbandonar,
   apodo,
+  onRevancha,
 }: {
   v: VistaJugador;
   pensamientos: string[];
@@ -660,6 +782,8 @@ function Resumen({
   onSalir: () => void;
   onAbandonar: () => void;
   apodo: string;
+  /** Online: al terminar el partido, ofrecer la revancha. */
+  onRevancha?: () => void;
 }) {
   // Al abrirse, el foco va a la hoja para que teclado y lector de pantalla se enteren.
   const enfocar = useCallback((el: HTMLElement | null) => el?.focus(), []);
@@ -717,6 +841,11 @@ function Resumen({
         <button className="boton principal" onClick={terminoPartido ? onSalir : onRepartir}>
           {terminoPartido ? 'Volver al menú' : terminoChico ? `Jugar el ${numeroChico === 2 ? 'segundo' : 'tercer'} chico` : 'Repartir'}
         </button>
+        {terminoPartido && onRevancha && (
+          <button className="boton" onClick={onRevancha}>
+            Revancha
+          </button>
+        )}
         {puedeMostrar && (
           <button className="boton" onClick={onMostrar}>
             Mostrar cartas

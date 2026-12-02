@@ -1,12 +1,14 @@
 // Amigo robot para probar el online sin un segundo celular:
 //
 //   npm run servidor:robot -- CODIGO
+//   npm run servidor:robot -- CODIGO --colgado   (entra y nunca juega: para probar el reloj)
 //
 // Entra a la sala con ese código, se presenta como "Robot" (el Boxeador) y juega solo cuando le
 // toca (carta más baja, quiere todo, reparte), durante 5 minutos. Sirve para probar la mesa online.
 import { createClient } from '@supabase/supabase-js';
 
 const codigo = process.argv[2];
+const colgado = process.argv.includes('--colgado');
 if (!codigo) {
   console.error('Decime el código de la sala: npm run servidor:robot -- K7MPX');
   process.exit(1);
@@ -24,7 +26,14 @@ if (error) {
   process.exit(1);
 }
 await cli.rpc('presentarme', { p_partida: partida, p_nombre: 'Robot', p_retrato: 'boxeador' });
-console.log(`Robot sentado en la silla ${unido.silla}. Juego solo durante 5 minutos.`);
+console.log(`Robot sentado en la silla ${unido.silla}. ${colgado ? 'No voy a jugar nunca (colgado).' : 'Juego solo durante 5 minutos.'}`);
+if (colgado) process.exit(0);
+
+// Canal de la sala: saluda con una frase rápida y anota lo que le manden (frases, versos, revancha).
+const canal = cli.channel(`sala-${partida}`, { config: { broadcast: { self: false } } });
+canal.on('broadcast', { event: 'mensaje' }, ({ payload }) => console.log('Robot recibió:', JSON.stringify(payload)));
+await new Promise((listo) => canal.subscribe((e) => e === 'SUBSCRIBED' && listo()));
+setTimeout(() => void canal.send({ type: 'broadcast', event: 'mensaje', payload: { tipo: 'frase', texto: '¡Dale que va!' } }), 4000);
 
 const jerarquia = (c) => {
   if (c.numero === 1 && c.palo === 'espada') return 14;

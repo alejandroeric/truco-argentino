@@ -12,6 +12,8 @@ const paquete = await rolldown({ input: 'src/motor/index.ts', platform: 'neutral
 await paquete.write({
   file: salida,
   format: 'esm',
+  // Comprimido: la función se publica mandando el archivo entero, y así pesa menos de la mitad.
+  minify: true,
   banner: '// GENERADO por scripts/empaquetar-motor.mjs desde src/motor. No editar a mano.',
 });
 await paquete.close();

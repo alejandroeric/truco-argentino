@@ -143,3 +143,52 @@ export async function leerRival(sala: Sala, cli = supabase()): Promise<PerfilEnS
   const { data } = await cli.from('partidas').select('perfil0, perfil1').eq('id', sala.partida).maybeSingle();
   return ((sala.silla === 0 ? data?.perfil1 : data?.perfil0) as PerfilEnSala | null) ?? null;
 }
+
+/**
+ * El otro no juega hace 30 segundos: se le pide al servidor que juegue por él (se va al mazo).
+ * El servidor mira su propio reloj; si todavía no pasó el plazo, devuelve cuánto falta.
+ */
+export async function reclamarTiempo(partida: string, cli = supabase()): Promise<{ ok: true } | { ok: false; faltanMs?: number }> {
+  if (!cli) return { ok: false };
+  const { error } = await cli.functions.invoke('partida', { body: { tipo: 'reclamar', partida } });
+  if (!error) return { ok: true };
+  const cuerpo = await (error as { context?: Response }).context?.json().catch(() => null);
+  return { ok: false, faltanMs: cuerpo?.faltanMs };
+}
+
+/** Mensajes que van de un jugador al otro sin pasar por el motor (no cambian la partida). */
+export type MensajeSala =
+  | { tipo: 'frase'; texto: string }
+  | { tipo: 'verso'; archivo: string; texto: string }
+  | { tipo: 'revancha'; codigo: string };
+
+/** Frases rápidas predefinidas (sin chat libre, así no hace falta moderar). */
+export const FRASES_RAPIDAS = [
+  '¡Bien jugado!',
+  '¡Qué suerte!',
+  '¡Uy, me mataste!',
+  'Pensalo tranquilo',
+  '¡Dale que va!',
+  '¡Otra!',
+] as const;
+
+/**
+ * Canal de mensajes de la sala (tiempo real de Supabase, "broadcast": no se guarda nada). Solo
+ * se aceptan frases de la lista, versos con forma de verso y códigos de sala válidos.
+ */
+export function canalDeSala(partida: string, alRecibir: (m: MensajeSala) => void, cli = supabase()): { enviar: (m: MensajeSala) => void; cerrar: () => void } {
+  if (!cli) return { enviar: () => {}, cerrar: () => {} };
+  const canal = cli.channel(`sala-${partida}`, { config: { broadcast: { self: false } } });
+  canal
+    .on('broadcast', { event: 'mensaje' }, ({ payload }) => {
+      const m = payload as MensajeSala;
+      if (m?.tipo === 'frase' && (FRASES_RAPIDAS as readonly string[]).includes(m.texto)) alRecibir(m);
+      else if (m?.tipo === 'verso' && /^verso-[a-z]+(-ella)?$/.test(m.archivo) && typeof m.texto === 'string' && m.texto.length < 300) alRecibir(m);
+      else if (m?.tipo === 'revancha' && /^[2-9A-HJKMNP-Z]{5}$/.test(m.codigo)) alRecibir(m);
+    })
+    .subscribe();
+  return {
+    enviar: (m) => void canal.send({ type: 'broadcast', event: 'mensaje', payload: m }),
+    cerrar: () => void cli.removeChannel(canal),
+  };
+}

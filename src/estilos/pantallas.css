@@ -215,6 +215,11 @@
   display: flex;
   gap: 8px;
 }
+.fila-codigo .boton {
+  flex: none;
+  width: auto;
+  padding-inline: 18px;
+}
 .fila-codigo input {
   flex: 1;
   min-width: 0;
@@ -233,4 +238,30 @@ a.boton {
   align-items: center;
   justify-content: center;
   text-decoration: none;
+}
+.opciones-sala {
+  border: none;
+  padding: 0;
+  margin: 0 0 4px;
+  min-width: 0; /* un fieldset no se achica solo y empujaba todo fuera de la pantalla */
+}
+.opciones-sala legend {
+  margin-bottom: 6px;
+}
+.fila-opciones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.fila-opciones .boton[aria-pressed='true'] {
+  border-color: var(--amarillo);
+  background: rgb(242 181 58 / 0.18);
+  color: var(--amarillo);
+}
+/* La columna de botones no se ensancha por el tamaño mínimo del campo del código. */
+.botones-pantalla {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fila-codigo input {
+  width: 100%;
 }

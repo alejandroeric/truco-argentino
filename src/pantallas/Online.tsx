@@ -7,7 +7,9 @@ import { consultarServidor, entrarSinRegistro, type ResultadoEntrada } from '../
 import { Mesa } from '../mesa/Mesa';
 import type { Perfil } from '../perfil/almacen';
 import type { AjustesEfectos } from '../perfil/ajustes';
+import type { Config } from '../motor';
 import {
+  canalDeSala,
   crearSala,
   escucharVista,
   guardarSala,
@@ -15,6 +17,7 @@ import {
   leerRival,
   leerVista,
   presentarme,
+  reclamarTiempo,
   type PerfilEnSala,
   linkDeSala,
   normalizarCodigo,
@@ -60,6 +63,8 @@ export function Online({
   const [copiado, setCopiado] = useState(false);
   const dejarDeEscuchar = useRef<() => void>(() => {});
   const [rival, setRival] = useState<PerfilEnSala | null>(null);
+  /** Cómo se juega la sala que creás: a 15 o a 30, con o sin flor. */
+  const [configSala, setConfigSala] = useState<Config>({ puntosPorChico: 30, conFlor: false });
 
   /** Ya en una sala: escucha en tiempo real hasta que empiece (y después, cada jugada). */
   const seguirSala = useCallback(
@@ -136,9 +141,9 @@ export function Online({
   }, []);
   useEffect(() => () => dejarDeEscuchar.current(), []);
 
-  async function crear() {
+  async function crear(config: Config = configSala) {
     setEstado({ tipo: 'trabajando', texto: 'Creando la sala…' });
-    const r = await crearSala({ puntosPorChico: 30, conFlor: false });
+    const r = await crearSala(config);
     if (r.ok) seguirSala(r.valor);
     else setEstado({ tipo: 'elegir', error: r.error });
   }
@@ -183,6 +188,23 @@ export function Online({
             return r.ok ? r.valor : r.error;
           },
           escuchar: (alCambiar) => escucharVista(sala.partida, (vista) => alCambiar(vista)),
+          reclamarTiempo: () => reclamarTiempo(sala.partida),
+          abrirCanal: (alRecibir) => canalDeSala(sala.partida, alRecibir),
+          // Revancha: el que la pide crea la sala nueva (con la misma configuración) y le manda el
+          // código al otro por el canal; el otro, si acepta, entra con ese código.
+          pedirRevancha: (enviar) => {
+            setRival(null);
+            setEstado({ tipo: 'trabajando', texto: 'Armando la revancha…' });
+            void crearSala(estado.vista.config).then((r) => {
+              if (!r.ok) return setEstado({ tipo: 'elegir', error: r.error });
+              enviar({ tipo: 'revancha', codigo: r.valor.codigo });
+              seguirSala(r.valor);
+            });
+          },
+          aceptarRevancha: (codigo) => {
+            setRival(null);
+            void entrarConCodigo(codigo);
+          },
         }}
       />
     );
@@ -260,6 +282,30 @@ export function Online({
 
       {estado.tipo === 'elegir' && (
         <div className="botones-pantalla">
+          <fieldset className="opciones-sala">
+            <legend>Cómo se juega</legend>
+            <div className="fila-opciones">
+              {([15, 30] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="boton"
+                  aria-pressed={configSala.puntosPorChico === n}
+                  onClick={() => setConfigSala({ ...configSala, puntosPorChico: n })}
+                >
+                  A {n}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="boton"
+                aria-pressed={configSala.conFlor}
+                onClick={() => setConfigSala({ ...configSala, conFlor: !configSala.conFlor })}
+              >
+                {configSala.conFlor ? 'Con flor' : 'Sin flor'}
+              </button>
+            </div>
+          </fieldset>
           <button className="boton principal" onClick={() => void crear()}>
             Crear sala
           </button>
