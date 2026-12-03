@@ -2,6 +2,8 @@
 //
 //   npm run servidor:robot -- CODIGO
 //   npm run servidor:robot -- CODIGO --colgado   (entra y nunca juega: para probar el reloj)
+//   npm run servidor:robot -- CODIGO --se-va 15   (a los 15 s toca "Salir": el otro gana al instante)
+//   npm run servidor:robot -- CODIGO --corta 15   (a los 15 s se le corta la conexión de golpe)
 //
 // Entra a la sala con ese código, se presenta como "Robot" (el Boxeador) y juega solo cuando le
 // toca (carta más baja, quiere todo, reparte), durante 5 minutos. Sirve para probar la mesa online.
@@ -9,6 +11,12 @@ import { createClient } from '@supabase/supabase-js';
 
 const codigo = process.argv[2];
 const colgado = process.argv.includes('--colgado');
+const segundosDe = (bandera) => {
+  const i = process.argv.indexOf(bandera);
+  return i >= 0 ? Number(process.argv[i + 1] ?? 15) : null;
+};
+const seVa = segundosDe('--se-va');
+const corta = segundosDe('--corta');
 if (!codigo) {
   console.error('Decime el código de la sala: npm run servidor:robot -- K7MPX');
   process.exit(1);
@@ -33,6 +41,21 @@ if (colgado) process.exit(0);
 const canal = cli.channel(`sala-${partida}`, { config: { broadcast: { self: false } } });
 canal.on('broadcast', { event: 'mensaje' }, ({ payload }) => console.log('Robot recibió:', JSON.stringify(payload)));
 await new Promise((listo) => canal.subscribe((e) => e === 'SUBSCRIBED' && listo()));
+await canal.track({ en: Date.now() }); // se anuncia en la sala, como la app
+if (seVa !== null) {
+  setTimeout(async () => {
+    await canal.send({ type: 'broadcast', event: 'mensaje', payload: { tipo: 'meVoy' } });
+    await cli.functions.invoke('partida', { body: { tipo: 'abandonar', partida } });
+    console.log('Robot: me fui de la partida (Salir).');
+    process.exit(0);
+  }, seVa * 1000);
+}
+if (corta !== null) {
+  setTimeout(() => {
+    console.log('Robot: se me cortó la conexión.');
+    process.exit(0);
+  }, corta * 1000);
+}
 setTimeout(() => void canal.send({ type: 'broadcast', event: 'mensaje', payload: { tipo: 'frase', texto: '¡Dale que va!' } }), 4000);
 
 const jerarquia = (c) => {

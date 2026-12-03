@@ -160,7 +160,9 @@ export async function reclamarTiempo(partida: string, cli = supabase()): Promise
 export type MensajeSala =
   | { tipo: 'frase'; texto: string }
   | { tipo: 'verso'; archivo: string; texto: string }
-  | { tipo: 'revancha'; codigo: string };
+  | { tipo: 'revancha'; codigo: string }
+  /** Me fui de la partida (con "Salir"): el otro gana y se entera al instante. */
+  | { tipo: 'meVoy' };
 
 /** Frases rápidas predefinidas (sin chat libre, así no hace falta moderar). */
 export const FRASES_RAPIDAS = [
@@ -176,19 +178,35 @@ export const FRASES_RAPIDAS = [
  * Canal de mensajes de la sala (tiempo real de Supabase, "broadcast": no se guarda nada). Solo
  * se aceptan frases de la lista, versos con forma de verso y códigos de sala válidos.
  */
-export function canalDeSala(partida: string, alRecibir: (m: MensajeSala) => void, cli = supabase()): { enviar: (m: MensajeSala) => void; cerrar: () => void } {
+export function canalDeSala(
+  partida: string,
+  alRecibir: (m: MensajeSala) => void,
+  /** Cuántos están conectados a la sala ahora (vos incluido): si baja a 1, el otro se desconectó. */
+  alCambiarConectados?: (n: number) => void,
+  cli = supabase(),
+): { enviar: (m: MensajeSala) => void; cerrar: () => void } {
   if (!cli) return { enviar: () => {}, cerrar: () => {} };
   const canal = cli.channel(`sala-${partida}`, { config: { broadcast: { self: false } } });
+  canal.on('presence', { event: 'sync' }, () => alCambiarConectados?.(Object.keys(canal.presenceState()).length));
   canal
     .on('broadcast', { event: 'mensaje' }, ({ payload }) => {
       const m = payload as MensajeSala;
       if (m?.tipo === 'frase' && (FRASES_RAPIDAS as readonly string[]).includes(m.texto)) alRecibir(m);
       else if (m?.tipo === 'verso' && /^verso-[a-z]+(-ella)?$/.test(m.archivo) && typeof m.texto === 'string' && m.texto.length < 300) alRecibir(m);
       else if (m?.tipo === 'revancha' && /^[2-9A-HJKMNP-Z]{5}$/.test(m.codigo)) alRecibir(m);
+      else if (m?.tipo === 'meVoy') alRecibir(m);
     })
-    .subscribe();
+    .subscribe((estado) => {
+      // Presencia: cada uno se anuncia en la sala; si se cae la conexión, el otro lo ve.
+      if (estado === 'SUBSCRIBED') void canal.track({ en: Date.now() });
+    });
   return {
     enviar: (m) => void canal.send({ type: 'broadcast', event: 'mensaje', payload: m }),
     cerrar: () => void cli.removeChannel(canal),
   };
+}
+
+/** Te vas de la partida: el servidor la termina y gana el otro (si nadie se había sentado, se cierra). */
+export async function abandonarSala(partida: string, cli = supabase()): Promise<void> {
+  await cli?.functions.invoke('partida', { body: { tipo: 'abandonar', partida } });
 }

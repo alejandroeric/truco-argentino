@@ -696,11 +696,15 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-/* Tu mazo va arriba de tus cartas (abajo lo taparían: en el celular ocupan todo el ancho). */
+/* Tu mazo va al lado de tus cartas, a su altura (en el hueco de la izquierda): así no ocupa
+   lugar de la mesa. */
+.mi-mano {
+  position: relative;
+}
 .mi-mano .mazo-mano {
   bottom: auto;
-  top: -66px;
-  left: 6px;
+  top: 10px;
+  left: 4px;
 }
 
 /* Mantener apretada una carta en Android/iPhone no abre el menú del sistema (guardar imagen,

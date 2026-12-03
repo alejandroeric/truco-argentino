@@ -54,7 +54,12 @@ export interface FuenteOnline {
   /** El rival no jugó en 30 s: pedirle al servidor que juegue por él. */
   reclamarTiempo: () => Promise<{ ok: true } | { ok: false; faltanMs?: number }>;
   /** Canal de mensajes de la sala: frases rápidas, versos y revancha. */
-  abrirCanal: (alRecibir: (m: MensajeSala) => void) => { enviar: (m: MensajeSala) => void; cerrar: () => void };
+  abrirCanal: (
+    alRecibir: (m: MensajeSala) => void,
+    alCambiarConectados: (n: number) => void,
+  ) => { enviar: (m: MensajeSala) => void; cerrar: () => void };
+  /** Te vas de la partida: gana el otro, al instante. */
+  abandonar: () => Promise<void>;
   /** Al terminar: crea la sala de la revancha y le avisa al otro. */
   pedirRevancha: (enviar: (m: MensajeSala) => void) => void;
   /** El otro pidió revancha: entrar a su sala. */
@@ -112,6 +117,10 @@ export function Mesa({
   const canal = useRef<{ enviar: (m: MensajeSala) => void; cerrar: () => void } | null>(null);
   const [eligiendoFrase, setEligiendoFrase] = useState(false);
   const [revanchaDe, setRevanchaDe] = useState<string | null>(null);
+  /** Online: el rival se fue con "Salir", o se le cortó la conexión (puede volver). */
+  const [rivalSeFue, setRivalSeFue] = useState(false);
+  const [rivalDesconectado, setRivalDesconectado] = useState(false);
+  const vioAlRival = useRef(false);
   /** Online: cuándo empezó el turno actual (cada cambio de la partida lo reinicia) y la hora. */
   const [inicioTurno, setInicioTurno] = useState(() => Date.now());
   const [ahora, setAhora] = useState(() => Date.now());
@@ -266,11 +275,18 @@ export function Mesa({
   // Online: lo que manda el otro por el canal de la sala.
   useEffect(() => {
     if (!online) return;
-    canal.current = online.abrirCanal((m) => {
-      if (m.tipo === 'frase') setGlobo({ quien: RIVAL, texto: m.texto, clave: Date.now() });
-      else if (m.tipo === 'verso') hablar([{ quien: RIVAL, archivo: m.archivo, texto: m.texto, globo: true }]);
-      else setRevanchaDe(m.codigo);
-    });
+    canal.current = online.abrirCanal(
+      (m) => {
+        if (m.tipo === 'frase') setGlobo({ quien: RIVAL, texto: m.texto, clave: Date.now() });
+        else if (m.tipo === 'verso') hablar([{ quien: RIVAL, archivo: m.archivo, texto: m.texto, globo: true }]);
+        else if (m.tipo === 'meVoy') setRivalSeFue(true);
+        else setRevanchaDe(m.codigo);
+      },
+      (n) => {
+        if (n >= 2) vioAlRival.current = true;
+        setRivalDesconectado(vioAlRival.current && n < 2);
+      },
+    );
     return () => canal.current?.cerrar();
     // Un solo canal por mesa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -360,6 +376,12 @@ export function Mesa({
 
   /** Salir a mitad del partido es abandonarlo: se anota como perdido (decisión de Eric). */
   function abandonar() {
+    if (online) {
+      // Online: el otro se entera al instante y el servidor le da el partido.
+      canal.current?.enviar({ tipo: 'meVoy' });
+      void online.abandonar().finally(onSalir);
+      return;
+    }
     if (partido.ganador === null && !partidoAnotado.current) {
       partidoAnotado.current = true;
       onTerminar(false);
@@ -462,6 +484,11 @@ export function Mesa({
       <p className={`estado ${enEspera ? 'espera' : ''}`} role="status">
         {elegida && v.fase === 'jugando' && v.actua === YO ? 'Tocala de nuevo o arrastrala al paño para jugarla.' : textoDeEstado(partido, v)}
       </p>
+      {online && rivalDesconectado && !rivalSeFue && v.fase !== 'partidoTerminado' && (
+        <p className="estado error-online" role="status">
+          {apodo} se desconectó. Si no vuelve en 2 minutos, ganás.
+        </p>
+      )}
       {restante !== null && restante <= 10 && restante >= 0 && (
         <p className={`estado cuenta-regresiva ${v.actua === YO ? 'mia' : ''}`} role="timer" aria-live="polite">
           {v.actua === YO ? `Te quedan ${restante} s` : `${apodo} tiene ${restante} s`}
@@ -684,13 +711,15 @@ export function Mesa({
           </div>
         </section>
       )}
-      {online && v.fase === 'partidoTerminado' && !v.resumen && (
+      {online && (rivalSeFue || (v.fase === 'partidoTerminado' && !v.resumen)) && (
         <section className="hoja resumen" aria-label="Fin del partido">
-          <h2>{v.ganadorPartido === YO ? '¡Ganaste el partido!' : 'Perdiste el partido'}</h2>
+          <h2>{rivalSeFue || v.ganadorPartido === YO ? '¡Ganaste el partido!' : 'Perdiste el partido'}</h2>
           <p>
-            {v.ganadorPartido === YO
-              ? `${apodo} estuvo más de 2 minutos sin jugar: abandonó.`
-              : 'Estuviste más de 2 minutos sin jugar: el partido se dio por abandonado.'}
+            {rivalSeFue
+              ? `${apodo} se fue de la partida.`
+              : v.ganadorPartido === YO
+                ? `${apodo} estuvo más de 2 minutos sin jugar: abandonó.`
+                : 'Estuviste más de 2 minutos sin jugar: el partido se dio por abandonado.'}
           </p>
           <div className="botones-hoja">
             <button className="boton principal" onClick={onSalir}>

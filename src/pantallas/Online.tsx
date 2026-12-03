@@ -9,6 +9,7 @@ import type { Perfil } from '../perfil/almacen';
 import type { AjustesEfectos } from '../perfil/ajustes';
 import type { Config } from '../motor';
 import {
+  abandonarSala,
   canalDeSala,
   crearSala,
   escucharVista,
@@ -149,6 +150,8 @@ export function Online({
   }
 
   function salirDeLaSala() {
+    // Cancelar la sala esperando a alguien: se cierra, así el link ya no sirve.
+    if (estado.tipo === 'esperando') void abandonarSala(estado.sala.partida);
     dejarDeEscuchar.current();
     guardarSala(null);
     setEstado({ tipo: 'elegir' });
@@ -189,7 +192,8 @@ export function Online({
           },
           escuchar: (alCambiar) => escucharVista(sala.partida, (vista) => alCambiar(vista)),
           reclamarTiempo: () => reclamarTiempo(sala.partida),
-          abrirCanal: (alRecibir) => canalDeSala(sala.partida, alRecibir),
+          abrirCanal: (alRecibir, alCambiarConectados) => canalDeSala(sala.partida, alRecibir, alCambiarConectados),
+          abandonar: () => abandonarSala(sala.partida),
           // Revancha: el que la pide crea la sala nueva (con la misma configuración) y le manda el
           // código al otro por el canal; el otro, si acepta, entra con ese código.
           pedirRevancha: (enviar) => {
