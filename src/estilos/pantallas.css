@@ -287,3 +287,46 @@ a.boton {
 .cuenta .cartel > .boton {
   margin-top: 10px;
 }
+
+/* Avisos de la app: versión nueva e instalar (abajo, sin tapar el menú). */
+.aviso-app {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(440px, calc(100vw - 24px));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  background: var(--pano-oscuro);
+  border: 2px solid var(--amarillo);
+  border-radius: var(--radio);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.aviso-app p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.aviso-app > p:first-child {
+  grid-column: 1 / -1;
+}
+.aviso-app img {
+  border-radius: 50%;
+}
+.aviso-app .botones-aviso {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.aviso-app .boton {
+  width: auto;
+  padding-inline: 20px;
+}
+.aviso-app > .boton {
+  grid-column: 1 / -1;
+}

@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource/milonga/400.css';
 import '@fontsource-variable/archivo';
 import { App } from './App';
+import { capturarInstalacion } from './pwa/instalar';
 import './estilos/base.css';
 import './estilos/pantallas.css';
 import './mesa/mesa.css';
+
+capturarInstalacion();
 
 const raiz = createRoot(document.getElementById('raiz')!);
 

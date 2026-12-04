@@ -13,6 +13,7 @@ import { Menu } from './pantallas/Menu';
 import { NuevoJugador } from './pantallas/NuevoJugador';
 import { PrepararPartido } from './pantallas/PrepararPartido';
 import { PantallaCuenta } from './pantallas/Cuenta';
+import { AvisosApp } from './pwa/AvisosApp';
 import { bajarJugador, salirDeLaCuenta, subirJugador } from './online/cuenta';
 import { aNube, desvincular, incorporar, vincular } from './perfil/nube';
 import {
@@ -114,132 +115,143 @@ export function App() {
     globalThis.scrollTo?.(0, 0);
   }
 
-  if (pantalla.tipo === 'entrarConCuenta') {
-    return (
-      <PantallaCuenta
-        modo="entrar"
-        onListo={(cuenta, nube) => {
-          if (!nube) return;
-          backupAntesDeLaNube();
-          actualizar(incorporar(datos, nube, cuenta, nuevoId()));
-          irA({ tipo: 'menu' });
-        }}
-        onVolver={() => irA({ tipo: datos.perfiles.length > 0 ? 'inicio' : 'nuevo' })}
-      />
-    );
-  }
-
-  if (pantalla.tipo === 'nuevo' || (pantalla.tipo !== 'inicio' && !perfil)) {
-    return (
-      <NuevoJugador
-        datos={datos}
-        onVolver={datos.perfiles.length > 0 ? () => irA({ tipo: 'inicio' }) : null}
-        onEntrarConCuenta={() => irA({ tipo: 'entrarConCuenta' })}
-        onCrear={(nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso }) => {
-          actualizar(crearPerfil(datos, nuevo, nuevoId()));
-          irA({ tipo: 'menu' });
-        }}
-      />
-    );
-  }
-
-  if (pantalla.tipo === 'inicio' || !perfil) {
-    return (
-      <Inicio
-        datos={datos}
-        aviso={aviso}
-        onEntrar={(id) => {
-          actualizar(elegirPerfil(datos, id));
-          irA({ tipo: 'menu' });
-        }}
-        onNuevo={() => irA({ tipo: 'nuevo' })}
-        onEntrarConCuenta={() => irA({ tipo: 'entrarConCuenta' })}
-      />
-    );
-  }
-
-  switch (pantalla.tipo) {
-    case 'menu':
-      return (
-        <Menu
-          perfil={perfil}
-          onJugar={() => irA({ tipo: 'preparar' })}
-          onOnline={() => irA({ tipo: 'online' })}
-          onEstadisticas={() => irA({ tipo: 'estadisticas' })}
-          onAjustes={() => irA({ tipo: 'ajustes' })}
-          onCuenta={() => irA({ tipo: 'cuenta' })}
-          onCambiarJugador={() => irA({ tipo: 'inicio' })}
-        />
-      );
-    case 'preparar':
-      return (
-        <PrepararPartido
-          onVolver={() => irA({ tipo: 'menu' })}
-          onEmpezar={(config, dificultad) => {
-            const [rival] = elegirRival(perfil.retrato, semillaSegura());
-            irA({ tipo: 'mesa', config, dificultad, rival, numero: Date.now() });
-          }}
-        />
-      );
-    case 'mesa':
-      return (
-        <Mesa
-          key={pantalla.numero}
-          config={pantalla.config}
-          configIA={{ dificultad: pantalla.dificultad, personalidad: pantalla.rival.personalidad }}
-          rival={pantalla.rival}
-          retratoJugador={perfil.retrato}
-          reverso={perfil.reverso}
-          efectos={efectos}
-          onTerminar={(gane) => actualizar(registrarResultado(datos, perfil.id, pantalla.dificultad, gane))}
-          onSalir={() => irA({ tipo: 'menu' })}
-        />
-      );
-    case 'online':
-      return (
-        <Online
-          perfil={perfil}
-          efectos={efectos}
-          codigoInicial={codigoPendiente}
-          onCodigoUsado={() => setCodigoPendiente(null)}
-          onVolver={() => irA({ tipo: 'menu' })}
-          onJugarContraLaMaquina={() => irA({ tipo: 'preparar' })}
-        />
-      );
-    case 'cuenta':
+  const vista = (() => {
+    if (pantalla.tipo === 'entrarConCuenta') {
       return (
         <PantallaCuenta
-          modo="guardar"
-          perfil={perfil}
+          modo="entrar"
           onListo={(cuenta, nube) => {
+            if (!nube) return;
             backupAntesDeLaNube();
-            actualizar(vincular(datos, perfil.id, cuenta, nube));
+            actualizar(incorporar(datos, nube, cuenta, nuevoId()));
+            irA({ tipo: 'menu' });
           }}
-          onSalirDeLaCuenta={() => {
-            void salirDeLaCuenta();
-            actualizar(desvincular(datos, perfil.id));
-          }}
-          onVolver={() => irA({ tipo: 'menu' })}
+          onVolver={() => irA({ tipo: datos.perfiles.length > 0 ? 'inicio' : 'nuevo' })}
         />
       );
-    case 'estadisticas':
-      return <Estadisticas perfil={perfil} onVolver={() => irA({ tipo: 'menu' })} />;
-    case 'ajustes':
+    }
+
+    if (pantalla.tipo === 'nuevo' || (pantalla.tipo !== 'inicio' && !perfil)) {
       return (
-        <Ajustes
-          perfil={perfil}
-          efectos={efectos}
-          onCambiarEfectos={(nuevos) => {
-            setEfectos(nuevos);
-            guardarAjustes(almacenamientoNavegador, nuevos);
+        <NuevoJugador
+          datos={datos}
+          onVolver={datos.perfiles.length > 0 ? () => irA({ tipo: 'inicio' }) : null}
+          onEntrarConCuenta={() => irA({ tipo: 'entrarConCuenta' })}
+          onCrear={(nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso }) => {
+            actualizar(crearPerfil(datos, nuevo, nuevoId()));
+            irA({ tipo: 'menu' });
           }}
-          onCambiar={(cambios) => actualizar(actualizarPerfil(datos, perfil.id, cambios))}
-          onBorrar={() => {
-            actualizar(borrarPerfil(datos, perfil.id));
-            irA({ tipo: 'inicio' });
-          }}
-          onVolver={() => irA({ tipo: 'menu' })}
         />
       );
-  }
+    }
+
+    if (pantalla.tipo === 'inicio' || !perfil) {
+      return (
+        <Inicio
+          datos={datos}
+          aviso={aviso}
+          onEntrar={(id) => {
+            actualizar(elegirPerfil(datos, id));
+            irA({ tipo: 'menu' });
+          }}
+          onNuevo={() => irA({ tipo: 'nuevo' })}
+          onEntrarConCuenta={() => irA({ tipo: 'entrarConCuenta' })}
+        />
+      );
+    }
+
+    switch (pantalla.tipo) {
+      case 'menu':
+        return (
+          <Menu
+            perfil={perfil}
+            onJugar={() => irA({ tipo: 'preparar' })}
+            onOnline={() => irA({ tipo: 'online' })}
+            onEstadisticas={() => irA({ tipo: 'estadisticas' })}
+            onAjustes={() => irA({ tipo: 'ajustes' })}
+            onCuenta={() => irA({ tipo: 'cuenta' })}
+            onCambiarJugador={() => irA({ tipo: 'inicio' })}
+          />
+        );
+      case 'preparar':
+        return (
+          <PrepararPartido
+            onVolver={() => irA({ tipo: 'menu' })}
+            onEmpezar={(config, dificultad) => {
+              const [rival] = elegirRival(perfil.retrato, semillaSegura());
+              irA({ tipo: 'mesa', config, dificultad, rival, numero: Date.now() });
+            }}
+          />
+        );
+      case 'mesa':
+        return (
+          <Mesa
+            key={pantalla.numero}
+            config={pantalla.config}
+            configIA={{ dificultad: pantalla.dificultad, personalidad: pantalla.rival.personalidad }}
+            rival={pantalla.rival}
+            retratoJugador={perfil.retrato}
+            reverso={perfil.reverso}
+            efectos={efectos}
+            onTerminar={(gane) => actualizar(registrarResultado(datos, perfil.id, pantalla.dificultad, gane))}
+            onSalir={() => irA({ tipo: 'menu' })}
+          />
+        );
+      case 'online':
+        return (
+          <Online
+            perfil={perfil}
+            efectos={efectos}
+            codigoInicial={codigoPendiente}
+            onCodigoUsado={() => setCodigoPendiente(null)}
+            onVolver={() => irA({ tipo: 'menu' })}
+            onJugarContraLaMaquina={() => irA({ tipo: 'preparar' })}
+          />
+        );
+      case 'cuenta':
+        return (
+          <PantallaCuenta
+            modo="guardar"
+            perfil={perfil}
+            onListo={(cuenta, nube) => {
+              backupAntesDeLaNube();
+              actualizar(vincular(datos, perfil.id, cuenta, nube));
+            }}
+            onSalirDeLaCuenta={() => {
+              void salirDeLaCuenta();
+              actualizar(desvincular(datos, perfil.id));
+            }}
+            onVolver={() => irA({ tipo: 'menu' })}
+          />
+        );
+      case 'estadisticas':
+        return <Estadisticas perfil={perfil} onVolver={() => irA({ tipo: 'menu' })} />;
+      case 'ajustes':
+        return (
+          <Ajustes
+            perfil={perfil}
+            efectos={efectos}
+            onCambiarEfectos={(nuevos) => {
+              setEfectos(nuevos);
+              guardarAjustes(almacenamientoNavegador, nuevos);
+            }}
+            onCambiar={(cambios) => actualizar(actualizarPerfil(datos, perfil.id, cambios))}
+            onBorrar={() => {
+              actualizar(borrarPerfil(datos, perfil.id));
+              irA({ tipo: 'inicio' });
+            }}
+            onVolver={() => irA({ tipo: 'menu' })}
+          />
+        );
+    }
+  })();
+
+  // Avisos (versión nueva, instalar): nunca en la mesa ni en el online, para no cortar un partido.
+  const tranquila = pantalla.tipo !== 'mesa' && pantalla.tipo !== 'online';
+  return (
+    <>
+      {vista}
+      {tranquila && <AvisosApp />}
+    </>
+  );
 }

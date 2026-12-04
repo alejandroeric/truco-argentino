@@ -10,7 +10,7 @@ export default defineConfig({
     react(),
     // App instalable (ícono en el celular, pantalla completa) y offline contra la máquina.
     VitePWA({
-      registerType: 'autoUpdate', // si hay versión nueva, se actualiza sola al volver a abrir
+      registerType: 'prompt', // si hay versión nueva, aparece "Actualizar" (fuera de la mesa)
       includeAssets: ['iconos/apple-touch-icon.png'],
       manifest: {
         name: 'Truco Argentino',
