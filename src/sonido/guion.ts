@@ -199,6 +199,7 @@ export type CantoConVerso =
   | 'retruco'
   | 'valeCuatro'
   | 'flor'
+  | 'contraflorAlResto'
   | 'mazo';
 
 export interface Verso {
@@ -300,6 +301,97 @@ export const VERSOS: readonly Verso[] = [
   { id: 'mata', canto: 'tiraBrava', texto: 'Tomá, matá esa si podés.' },
   { id: 'suenos', canto: 'tiraBrava', texto: 'Con este no me ganás ni en sueños.' },
   { id: 'patron', canto: 'tiraBrava', condicion: 'anchoDeEspada', texto: 'Ahí tenés el patrón de la mesa.' },
+  // --- Tercera tanda de Eric (2026-12-04): vale cuatro, real envido, retruco, contraflor y flor ---
+  {
+    id: 'quebracho',
+    canto: 'valeCuatro',
+    condicion: 'respondeTruco',
+    texto: 'Pucha que es lindo el campo cuando florece el quebracho; ¡ahí te va por si sos guapo: quiero vale cuatro!',
+    paraElla: 'Pucha que es lindo el campo cuando florece el quebracho; ¡ahí te va por si sos guapa: quiero vale cuatro!',
+  },
+  { id: 'atao', canto: 'valeCuatro', texto: 'Con el facón en la cintura y el caballo bien atao, yo no me achico ante nadie: ¡vale cuatro, cuñao!', paraElla: null },
+  {
+    id: 'gardel',
+    canto: 'valeCuatro',
+    texto: 'Te hacés el guapo con tres cartas de descarte... andá a cantarle a Gardel: ¡vale cuatro!',
+    paraElla: 'Te hacés la guapa con tres cartas de descarte... andá a cantarle a Gardel: ¡vale cuatro!',
+  },
+  {
+    id: 'matrero',
+    canto: 'valeCuatro',
+    condicion: 'respondeTruco',
+    texto: 'No me asusta ni el pampero ni el bramido del toro matrero; ¡te juego hasta el recado: quiero vale cuatro, compañero!',
+    paraElla: null,
+  },
+  {
+    id: 'olvido',
+    canto: 'realEnvido',
+    texto: 'De allá arriba vengo bajando, por la huella del olvido; ¡ya que venís tan agrandado, te canto real envido!',
+    paraElla: 'De allá arriba vengo bajando, por la huella del olvido; ¡ya que venís tan agrandada, te canto real envido!',
+  },
+  { id: 'pulperia', canto: 'realEnvido', texto: 'En la pulpería del pago nunca me he quedado dormido; ¡ponga los tantos en la mesa que le tiro real envido!' },
+  { id: 'cinto', canto: 'realEnvido', texto: 'Con el mate bien cebado y el facón en el cinto, ¡vaya echando las cuentas que le canto real envido!' },
+  {
+    id: 'vaina',
+    canto: 'retruco',
+    condicion: 'respondeTruco',
+    texto: 'No me corre con la vaina quien no sabe usar facón; ¡ponga el pecho en la partida: quiero retruco, patrón!',
+    paraElla: null,
+  },
+  {
+    id: 'tranquera',
+    canto: 'retruco',
+    condicion: 'respondeTruco',
+    texto: 'Ya que viene tan ligero galopando por el llano, ¡frénese en esta tranquera: quiero retruco, paisano!',
+    paraElla: null,
+  },
+  {
+    id: 'diablo',
+    canto: 'retruco',
+    condicion: 'respondeTruco',
+    texto: 'Aunque me vea callado cebando un mate en la sombra, le tiro un quiero retruco ¡que hasta el diablo se le asombra!',
+  },
+  {
+    id: 'florete',
+    canto: 'retruco',
+    condicion: 'respondeTruco',
+    texto: "Mucho humo en la mesa, mucho verso y firulete; ¡te canto quiero retruco pa' que guardes el florete!",
+  },
+  {
+    id: 'jardin',
+    canto: 'contraflorAlResto',
+    texto: 'Si tiene flor en la mano, yo tengo el jardín entero; ¡vaya ensillando el caballo: contraflor al juego, aparcero!',
+    paraElla: null,
+  },
+  {
+    id: 'ramito',
+    canto: 'contraflorAlResto',
+    texto: "Mucho perfume en la mesa, mucho humo y firulete; ¡te tiro contraflor al resto pa' que guardes el ramito en el ojete!",
+  },
+  { id: 'yuyos', canto: 'contraflorAlResto', texto: 'No me asusta su jardincito ni el aroma de su yerba; ¡acá le corto los yuyos: contraflor al juego, mi prenda!' },
+  {
+    id: 'tesoro',
+    canto: 'contraflorAlResto',
+    texto: 'Usted me muestra una flor como si fuera un tesoro; ¡yo le tiro el campo entero: contraflor al resto, mi toro!',
+    paraElla: null,
+  },
+  { id: 'picaflor', canto: 'flor', texto: 'En el patio de mi rancho nunca falta un picaflor, y en el medio de esta mano me nació tremenda flor.' },
+  { id: 'poncho', canto: 'flor', texto: 'Vengo bajando del cerro con el poncho de color; ¡vaya anotando los tantos que en la mano tengo flor!' },
+  { id: 'cardo', canto: 'flor', texto: 'Cuando el viento pampero sopla con fuerza y rigor, hasta en el cardo más seco suele nacer una flor.' },
+  {
+    id: 'pastor',
+    canto: 'flor',
+    texto: '¡Aro, aro, aro! Por la huella del camino venía un viejo pastor; ¡no se haga ilusiones, cuñado, que me cayó tremenda flor!',
+    paraElla: '¡Aro, aro, aro! Por la huella del camino venía un viejo pastor; ¡no se haga ilusiones, cuñada, que me cayó tremenda flor!',
+  },
+  { id: 'tucuman', canto: 'flor', texto: '¡Aro, aro, aro! De Tucumán vengo bajando con guitarra y buen humor; ¡ponga tres en la libreta porque me ligó una flor!' },
+  {
+    id: 'zorzal',
+    canto: 'flor',
+    texto: "¡Aro, aro, aro! En la punta de aquel cerro cantaba un lindo zorzal; ¡acá tengo flor en la mano pa' dejarlo sin hablar!",
+    paraElla: "¡Aro, aro, aro! En la punta de aquel cerro cantaba un lindo zorzal; ¡acá tengo flor en la mano pa' dejarla sin hablar!",
+  },
+  { id: 'alcanfor', canto: 'flor', texto: '¡Aro, aro, aro! En el fondo de mi patio tengo un árbol de alcanfor; ¡guarde el enviudo en el poncho que acá le canto mi flor!' },
 ];
 
 export const archivoVerso = (id: string, paraElla: boolean): string => `verso-${id}${paraElla ? '-ella' : ''}`;

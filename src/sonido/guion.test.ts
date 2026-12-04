@@ -31,7 +31,18 @@ describe('guion de voces', () => {
   it('los versos con condición solo salen cuando la jugada la cumple', () => {
     expect(versosPara('retruco', ctx).map((v) => v.id)).not.toContain('primero');
     expect(versosPara('retruco', { ...ctx, respondeTruco: true }).map((v) => v.id)).toContain('primero');
-    expect(versosPara('valeCuatro', ctx)).toEqual([]);
-    expect(versosPara('valeCuatro', { ...ctx, rivalJugoUnAs: true })).toHaveLength(1);
+    // Sin condición: los que no dicen "quiero" (no responden a nada) y no hablan del as.
+    expect(versosPara('valeCuatro', ctx).map((v) => v.id).sort()).toEqual(['atao', 'gardel']);
+    expect(versosPara('valeCuatro', { ...ctx, rivalJugoUnAs: true }).map((v) => v.id)).toContain('as');
+    // "Quiero vale cuatro" solo cuando responde al retruco del otro.
+    expect(versosPara('valeCuatro', { ...ctx, respondeTruco: true }).map((v) => v.id)).toContain('quebracho');
+  });
+
+  it('contraflor al resto con verso; contra una mujer no salen los que no riman en femenino', () => {
+    expect(versosPara('contraflorAlResto', ctx).map((v) => v.id).sort()).toEqual(['jardin', 'ramito', 'tesoro', 'yuyos']);
+    expect(versosPara('contraflorAlResto', { ...ctx, oyenteEsMujer: true }).map((v) => v.id).sort()).toEqual(['ramito', 'yuyos']);
+    const cunada = versosPara('flor', { ...ctx, oyenteEsMujer: true }).find((v) => v.id === 'pastor')!;
+    expect(cunada.texto).toContain('cuñada');
+    expect(cunada.archivo).toBe('verso-pastor-ella');
   });
 });

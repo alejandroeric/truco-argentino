@@ -62,7 +62,7 @@ export function cantoDeAccion(antes: Partido, accion: Accion): IdCanto | `numero
 export function cantoConVerso(antes: Partido, accion: Accion): Verso['canto'] | null {
   const c = cantoDeAccion(antes, accion);
   if (c === 'envido' || c === 'realEnvido' || c === 'faltaEnvido' || c === 'faltaEnvidoYTruco') return c;
-  if (c === 'truco' || c === 'retruco' || c === 'valeCuatro' || c === 'flor' || c === 'mazo') return c;
+  if (c === 'truco' || c === 'retruco' || c === 'valeCuatro' || c === 'flor' || c === 'contraflorAlResto' || c === 'mazo') return c;
   return null;
 }
 
