@@ -330,3 +330,63 @@ a.boton {
 .aviso-app > .boton {
   grid-column: 1 / -1;
 }
+
+/* Reglas: botón "i" y la hoja (encima de todo, con su propio scroll). */
+.boton-info {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--amarillo);
+  background: transparent;
+  color: var(--amarillo);
+  font: italic 700 1.1rem/1 Georgia, serif;
+  cursor: pointer;
+}
+.menu {
+  position: relative;
+}
+.boton-info.arriba-derecha {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.reglas {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  padding: 16px max(16px, calc((100vw - 720px) / 2)) 32px;
+  background: var(--pano-oscuro);
+}
+.reglas .texto-reglas h3 {
+  margin: 1.4em 0 0.4em;
+  color: var(--amarillo);
+}
+.reglas .texto-reglas h4 {
+  margin: 1.1em 0 0.3em;
+}
+.reglas .texto-reglas p,
+.reglas .texto-reglas li {
+  line-height: 1.5;
+}
+.reglas .texto-reglas ul {
+  padding-left: 1.2em;
+}
+.tabla-reglas {
+  overflow-x: auto;
+}
+.tabla-reglas table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 0.92rem;
+}
+.tabla-reglas th,
+.tabla-reglas td {
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  text-align: left;
+}
+.reglas > .boton {
+  margin-top: 24px;
+}

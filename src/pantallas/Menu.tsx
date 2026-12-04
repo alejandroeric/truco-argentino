@@ -1,6 +1,7 @@
 import { LOGOS } from '../arte/catalogo';
 import { textoResultados, totales, type Perfil } from '../perfil/almacen';
 import { Retrato } from './Retrato';
+import { BotonReglas } from '../reglas/Reglas';
 
 export function Menu({
   perfil,
@@ -23,6 +24,7 @@ export function Menu({
   return (
     <main className="pantalla menu">
       <h1 className="solo-lector">Menú principal</h1>
+      <BotonReglas className="arriba-derecha" />
       <img className="logo-interno" src={LOGOS.interno.src} srcSet={LOGOS.interno.srcset} sizes="(max-width: 480px) 70vw, 320px" alt="Truco Argentino" />
 
       <section className="cartel jugador-actual" aria-label="Tu jugador">

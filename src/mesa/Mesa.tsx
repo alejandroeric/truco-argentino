@@ -1,5 +1,6 @@
 // Mesa de juego (DISENO.md 6.4): paño con luz cenital, rival arriba, rondas en el centro, tu mano
 // abajo y los cantos al alcance del pulgar. El movimiento llega en la etapa 3c.
+import { BotonReglas } from '../reglas/Reglas';
 import { motion, useAnimate, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -617,6 +618,7 @@ export function Mesa({
             ))}
           </ol>
         </details>
+        <BotonReglas />
         {saliendo ? (
           <span className="confirmar-salida">
             ¿Dejar el partido? Cuenta como perdido.
