@@ -210,3 +210,15 @@ export function canalDeSala(
 export async function abandonarSala(partida: string, cli = supabase()): Promise<void> {
   await cli?.functions.invoke('partida', { body: { tipo: 'abandonar', partida } });
 }
+
+/**
+ * El otro está desconectado y el juego pausado: pasado 1 minuto y medio sin ninguna jugada, se
+ * le pide al servidor la victoria por ausencia. Si todavía no pasó, devuelve cuánto falta.
+ */
+export async function reclamarAusencia(partida: string, cli = supabase()): Promise<{ ok: true } | { ok: false; faltanMs?: number }> {
+  if (!cli) return { ok: false };
+  const { error } = await cli.functions.invoke('partida', { body: { tipo: 'ausencia', partida } });
+  if (!error) return { ok: true };
+  const cuerpo = await (error as { context?: Response }).context?.json().catch(() => null);
+  return { ok: false, faltanMs: cuerpo?.faltanMs };
+}

@@ -60,6 +60,8 @@ export interface FuenteOnline {
   ) => { enviar: (m: MensajeSala) => void; cerrar: () => void };
   /** Te vas de la partida: gana el otro, al instante. */
   abandonar: () => Promise<void>;
+  /** El otro estuvo desconectado 1 minuto y medio (juego pausado): pedir la victoria. */
+  reclamarAusencia: () => Promise<{ ok: true } | { ok: false; faltanMs?: number }>;
   /** Al terminar: crea la sala de la revancha y le avisa al otro. */
   pedirRevancha: (enviar: (m: MensajeSala) => void) => void;
   /** El otro pidió revancha: entrar a su sala. */
@@ -68,6 +70,8 @@ export interface FuenteOnline {
 
 /** Segundos por jugada online (el servidor controla lo mismo con su reloj). */
 const PLAZO_ONLINE = 30;
+/** Segundos que se espera a un rival desconectado, con el juego pausado, antes de ganar. */
+const ESPERA_DESCONECTADO = 90;
 
 const aparente = (v: VistaJugador): Partido => partidoDesdeVista(girarVista(v));
 
@@ -117,10 +121,12 @@ export function Mesa({
   const canal = useRef<{ enviar: (m: MensajeSala) => void; cerrar: () => void } | null>(null);
   const [eligiendoFrase, setEligiendoFrase] = useState(false);
   const [revanchaDe, setRevanchaDe] = useState<string | null>(null);
-  /** Online: el rival se fue con "Salir", o se le cortó la conexión (puede volver). */
+  /** Online: el rival se fue con "Salir" (la desconexión se sigue con `desconectadoDesde`). */
   const [rivalSeFue, setRivalSeFue] = useState(false);
-  const [rivalDesconectado, setRivalDesconectado] = useState(false);
   const vioAlRival = useRef(false);
+  /** Desde cuándo está desconectado el rival (juego pausado), o null si está. */
+  const [desconectadoDesde, setDesconectadoDesde] = useState<number | null>(null);
+  const reclamandoAusencia = useRef(false);
   /** Online: cuándo empezó el turno actual (cada cambio de la partida lo reinicia) y la hora. */
   const [inicioTurno, setInicioTurno] = useState(() => Date.now());
   const [ahora, setAhora] = useState(() => Date.now());
@@ -284,7 +290,10 @@ export function Mesa({
       },
       (n) => {
         if (n >= 2) vioAlRival.current = true;
-        setRivalDesconectado(vioAlRival.current && n < 2);
+        const desconectado = vioAlRival.current && n < 2;
+        // Pausa: mientras no está, no corre ningún reloj. Al volver, 30 s nuevos para los dos.
+        setDesconectadoDesde((d) => (desconectado ? (d ?? Date.now()) : null));
+        if (!desconectado) setInicioTurno(Date.now());
       },
     );
     return () => canal.current?.cerrar();
@@ -314,12 +323,25 @@ export function Mesa({
   // Online: si al rival se le venció el tiempo, se le pide al servidor que juegue por él. Si el
   // servidor dice que todavía falta (los relojes no coinciden), se espera lo que dice.
   useEffect(() => {
-    if (!online || restante === null || restante > -1 || v.actua !== RIVAL || reclamando.current) return;
+    if (!online || pausado || restante === null || restante > -1 || v.actua !== RIVAL || reclamando.current) return;
     reclamando.current = true;
     void online.reclamarTiempo().then((r) => {
       if (!r.ok) {
         setInicioTurno(Date.now() - (PLAZO_ONLINE * 1000 - (r.faltanMs ?? 3000)));
         reclamando.current = false;
+      }
+    });
+  });
+
+  // Online: el rival no volvió en 1:30 con el juego pausado: se pide la victoria al servidor.
+  useEffect(() => {
+    if (!online || restanteAusencia === null || restanteAusencia > 0 || reclamandoAusencia.current) return;
+    reclamandoAusencia.current = true;
+    void online.reclamarAusencia().then((r) => {
+      if (!r.ok) {
+        // El servidor cuenta desde la última jugada: si dice que falta, se espera eso.
+        setDesconectadoDesde(Date.now() - (ESPERA_DESCONECTADO * 1000 - (r.faltanMs ?? 5000)));
+        reclamandoAusencia.current = false;
       }
     });
   });
@@ -416,7 +438,10 @@ export function Mesa({
 
   const mostrarRevelacion = mereceRevelacion(partido) && revelada !== v.numeroDeMano;
   // Online: cuenta regresiva del que tiene que jugar (se muestra en los últimos 10 segundos).
-  const restante = online && v.actua !== null ? Math.ceil(PLAZO_ONLINE - (ahora - inicioTurno) / 1000) : null;
+  // Rival desconectado: el juego se pausa (sin relojes ni jugadas) hasta que vuelva o pase 1:30.
+  const pausado = !!online && desconectadoDesde !== null && !rivalSeFue && v.fase !== 'partidoTerminado';
+  const restanteAusencia = pausado ? Math.max(0, Math.ceil(ESPERA_DESCONECTADO - (ahora - desconectadoDesde!) / 1000)) : null;
+  const restante = online && !pausado && v.actua !== null ? Math.ceil(PLAZO_ONLINE - (ahora - inicioTurno) / 1000) : null;
   const enEspera = v.actua === RIVAL;
   const objetivo = config.puntosPorChico;
   const apodo = online ? online.nombreRival : retrato(rival.retrato).apodo;
@@ -484,10 +509,18 @@ export function Mesa({
       <p className={`estado ${enEspera ? 'espera' : ''}`} role="status">
         {elegida && v.fase === 'jugando' && v.actua === YO ? 'Tocala de nuevo o arrastrala al paño para jugarla.' : textoDeEstado(partido, v)}
       </p>
-      {online && rivalDesconectado && !rivalSeFue && v.fase !== 'partidoTerminado' && (
-        <p className="estado error-online" role="status">
-          {apodo} se desconectó. Si no vuelve en 2 minutos, ganás.
-        </p>
+      {pausado && restanteAusencia !== null && <div className="velo-pausa" aria-hidden="true" />}
+      {pausado && restanteAusencia !== null && (
+        <section className="hoja pausa" aria-label="Juego pausado" role="status">
+          <h2>{apodo} se desconectó</h2>
+          <p>
+            El juego está en pausa. Si vuelve, siguen donde estaban; si no vuelve en{' '}
+            <strong>
+              {Math.floor(restanteAusencia / 60)}:{String(restanteAusencia % 60).padStart(2, '0')}
+            </strong>
+            , ganás el partido.
+          </p>
+        </section>
       )}
       {restante !== null && restante <= 10 && restante >= 0 && (
         <p className={`estado cuenta-regresiva ${v.actua === YO ? 'mia' : ''}`} role="timer" aria-live="polite">
@@ -718,8 +751,8 @@ export function Mesa({
             {rivalSeFue
               ? `${apodo} se fue de la partida.`
               : v.ganadorPartido === YO
-                ? `${apodo} estuvo más de 2 minutos sin jugar: abandonó.`
-                : 'Estuviste más de 2 minutos sin jugar: el partido se dio por abandonado.'}
+                ? `${apodo} no volvió a la mesa: abandonó.`
+                : 'No volviste a la mesa a tiempo: el partido se dio por abandonado.'}
           </p>
           <div className="botones-hoja">
             <button className="boton principal" onClick={onSalir}>

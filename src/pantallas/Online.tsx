@@ -18,6 +18,7 @@ import {
   leerRival,
   leerVista,
   presentarme,
+  reclamarAusencia,
   reclamarTiempo,
   type PerfilEnSala,
   linkDeSala,
@@ -194,6 +195,7 @@ export function Online({
           reclamarTiempo: () => reclamarTiempo(sala.partida),
           abrirCanal: (alRecibir, alCambiarConectados) => canalDeSala(sala.partida, alRecibir, alCambiarConectados),
           abandonar: () => abandonarSala(sala.partida),
+          reclamarAusencia: () => reclamarAusencia(sala.partida),
           // Revancha: el que la pide crea la sala nueva (con la misma configuración) y le manda el
           // código al otro por el canal; el otro, si acepta, entra con ese código.
           pedirRevancha: (enviar) => {

@@ -775,3 +775,11 @@
   gap: 8px;
   margin-bottom: 10px;
 }
+
+/* Online: juego pausado mientras el rival está desconectado (no se puede tocar nada). */
+.velo-pausa {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: rgb(0 0 0 / 0.35);
+}

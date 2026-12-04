@@ -8,6 +8,8 @@
 //   { tipo: 'reclamar', partida }          → el otro no juega hace 30 s: el servidor juega por él
 //                                            (se va al mazo). 4 veces seguidas (2 min) = abandono.
 //   { tipo: 'abandonar', partida }         → te vas de la partida: gana el otro, al instante.
+//   { tipo: 'ausencia', partida }          → el otro se desconectó y el juego estuvo pausado
+//                                            1 minuto y medio sin ninguna jugada: ganás.
 //
 // El partido completo (cartas de los dos y semilla) queda en partidas_secreto, que solo se lee con
 // la service role (que Supabase le da a esta función y nunca sale del servidor). A cada jugador se
@@ -17,6 +19,7 @@ import { accionesLegales, aplicarAccion, crearPartido, mismaAccion, quienActua, 
 
 const PLAZO_MS = 30_000;
 const VENCIMIENTOS_PARA_ABANDONO = 4; // 4 x 30 s = 2 minutos sin aparecer
+const AUSENCIA_MS = 90_000; // desconectado y sin jugadas: a los 90 s gana el que se quedó
 
 type Jugador = 0 | 1;
 const CABECERAS = {
@@ -170,6 +173,23 @@ Deno.serve(async (req) => {
         return responder(409, { error: 'Justo jugó' });
       }
       return responder(200, { ok: true, abandono: venc[actua] >= VENCIMIENTOS_PARA_ABANDONO });
+    }
+
+    if (pedido.tipo === 'ausencia') {
+      const silla: Jugador | null = fila.jugador0 === yo ? 0 : fila.jugador1 === yo ? 1 : null;
+      if (silla === null) return responder(403, { error: 'No jugás en esta partida' });
+      if (fila.estado !== 'jugando') return responder(409, { error: 'La partida no está en juego' });
+      // Mientras el otro está desconectado el juego se pausa: nadie juega. Si en 90 s no hubo
+      // ninguna jugada (reloj del servidor), el otro no volvió y gana el que se quedó. Si el otro
+      // estuviera conectado, su app habría reclamado los 30 s antes y habría jugadas más nuevas.
+      const pasaron = Date.now() - new Date(fila.actualizada).getTime();
+      if (pasaron < AUSENCIA_MS) return responder(409, { error: 'Todavía puede volver', faltanMs: AUSENCIA_MS - pasaron });
+      const { data: secreto } = await servidor.from('partidas_secreto').select('estado').eq('partida_id', id).single();
+      const nuevo = structuredClone(secreto!.estado);
+      nuevo.ganador = silla;
+      nuevo.abandono = silla === 0 ? 1 : 0;
+      if (!(await guardar(id, fila.version, nuevo, 'terminada'))) return responder(409, { error: 'Justo volvió' });
+      return responder(200, { ok: true });
     }
 
     if (pedido.tipo === 'abandonar') {
