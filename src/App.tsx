@@ -12,6 +12,9 @@ import { Inicio } from './pantallas/Inicio';
 import { Menu } from './pantallas/Menu';
 import { NuevoJugador } from './pantallas/NuevoJugador';
 import { PrepararPartido } from './pantallas/PrepararPartido';
+import { PantallaCuenta } from './pantallas/Cuenta';
+import { bajarJugador, salirDeLaCuenta, subirJugador } from './online/cuenta';
+import { aNube, desvincular, incorporar, vincular } from './perfil/nube';
 import {
   actualizarPerfil,
   almacenamientoNavegador,
@@ -35,7 +38,9 @@ type Pantalla =
   | { tipo: 'mesa'; config: Config; dificultad: Dificultad; rival: Rival; numero: number }
   | { tipo: 'estadisticas' }
   | { tipo: 'ajustes' }
-  | { tipo: 'online' };
+  | { tipo: 'online' }
+  | { tipo: 'cuenta' }
+  | { tipo: 'entrarConCuenta' };
 
 const inicial = cargar(almacenamientoNavegador);
 
@@ -68,11 +73,60 @@ export function App() {
     setDatos(nuevos);
     const r = guardar(almacenamientoNavegador, nuevos);
     setAviso(r.ok ? null : r.error);
+    // Si el jugador está guardado en la nube, se sube (sin esperar; si no hay internet, la próxima).
+    const activo = nuevos.perfiles.find((p) => p.id === nuevos.ultimoPerfil);
+    if (activo?.cuenta) void subirJugador(aNube(activo), activo.cuenta.usuario);
   }
+
+  /** Antes de la primera vez que se toca la nube, una copia de lo guardado en el celular. */
+  function backupAntesDeLaNube() {
+    const CLAVE_BACKUP = 'truco.datos.backup-antes-de-la-nube';
+    try {
+      const actual = globalThis.localStorage.getItem('truco.datos');
+      if (actual && !globalThis.localStorage.getItem(CLAVE_BACKUP)) globalThis.localStorage.setItem(CLAVE_BACKUP, actual);
+    } catch {
+      /* sin backup no se frena nada: la mezcla nunca borra estadísticas */
+    }
+  }
+
+  // Al abrir: si tu jugador está en la nube, se traen las partidas jugadas en otro celular.
+  const idConCuenta = perfil?.cuenta ? perfil.id : null;
+  useEffect(() => {
+    if (!idConCuenta) return;
+    let vigente = true;
+    void bajarJugador().then((r) => {
+      if (!vigente || !r.ok || !r.valor) return;
+      setDatos((antes) => {
+        const p = antes.perfiles.find((x) => x.id === idConCuenta);
+        if (!p?.cuenta) return antes;
+        const nuevos = vincular(antes, idConCuenta, p.cuenta, r.valor);
+        guardar(almacenamientoNavegador, nuevos);
+        return nuevos;
+      });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [idConCuenta]);
 
   function irA(p: Pantalla) {
     setPantalla(p);
     globalThis.scrollTo?.(0, 0);
+  }
+
+  if (pantalla.tipo === 'entrarConCuenta') {
+    return (
+      <PantallaCuenta
+        modo="entrar"
+        onListo={(cuenta, nube) => {
+          if (!nube) return;
+          backupAntesDeLaNube();
+          actualizar(incorporar(datos, nube, cuenta, nuevoId()));
+          irA({ tipo: 'menu' });
+        }}
+        onVolver={() => irA({ tipo: datos.perfiles.length > 0 ? 'inicio' : 'nuevo' })}
+      />
+    );
   }
 
   if (pantalla.tipo === 'nuevo' || (pantalla.tipo !== 'inicio' && !perfil)) {
@@ -80,6 +134,7 @@ export function App() {
       <NuevoJugador
         datos={datos}
         onVolver={datos.perfiles.length > 0 ? () => irA({ tipo: 'inicio' }) : null}
+        onEntrarConCuenta={() => irA({ tipo: 'entrarConCuenta' })}
         onCrear={(nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso }) => {
           actualizar(crearPerfil(datos, nuevo, nuevoId()));
           irA({ tipo: 'menu' });
@@ -98,6 +153,7 @@ export function App() {
           irA({ tipo: 'menu' });
         }}
         onNuevo={() => irA({ tipo: 'nuevo' })}
+        onEntrarConCuenta={() => irA({ tipo: 'entrarConCuenta' })}
       />
     );
   }
@@ -111,6 +167,7 @@ export function App() {
           onOnline={() => irA({ tipo: 'online' })}
           onEstadisticas={() => irA({ tipo: 'estadisticas' })}
           onAjustes={() => irA({ tipo: 'ajustes' })}
+          onCuenta={() => irA({ tipo: 'cuenta' })}
           onCambiarJugador={() => irA({ tipo: 'inicio' })}
         />
       );
@@ -147,6 +204,22 @@ export function App() {
           onCodigoUsado={() => setCodigoPendiente(null)}
           onVolver={() => irA({ tipo: 'menu' })}
           onJugarContraLaMaquina={() => irA({ tipo: 'preparar' })}
+        />
+      );
+    case 'cuenta':
+      return (
+        <PantallaCuenta
+          modo="guardar"
+          perfil={perfil}
+          onListo={(cuenta, nube) => {
+            backupAntesDeLaNube();
+            actualizar(vincular(datos, perfil.id, cuenta, nube));
+          }}
+          onSalirDeLaCuenta={() => {
+            void salirDeLaCuenta();
+            actualizar(desvincular(datos, perfil.id));
+          }}
+          onVolver={() => irA({ tipo: 'menu' })}
         />
       );
     case 'estadisticas':

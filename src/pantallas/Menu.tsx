@@ -8,6 +8,7 @@ export function Menu({
   onOnline,
   onEstadisticas,
   onAjustes,
+  onCuenta,
   onCambiarJugador,
 }: {
   perfil: Perfil;
@@ -15,6 +16,7 @@ export function Menu({
   onOnline: () => void;
   onEstadisticas: () => void;
   onAjustes: () => void;
+  onCuenta: () => void;
   onCambiarJugador: () => void;
 }) {
   const t = totales(perfil);
@@ -45,6 +47,9 @@ export function Menu({
         </button>
         <button className="boton" onClick={onAjustes}>
           Ajustes
+        </button>
+        <button className="boton" onClick={onCuenta}>
+          {perfil.cuenta ? 'Mi cuenta' : 'Guardar en la nube'}
         </button>
       </nav>
 

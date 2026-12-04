@@ -22,6 +22,8 @@ export interface Perfil {
   /** Fecha de creación en formato ISO. */
   creado: string;
   estadisticas: Record<Dificultad, Resultados>;
+  /** Fase 5e: si está guardado en la nube, con qué cuenta (mail) y su id en Supabase. */
+  cuenta?: { email: string; usuario: string };
 }
 
 export interface Datos {

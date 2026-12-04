@@ -8,11 +8,13 @@ export function Inicio({
   aviso,
   onEntrar,
   onNuevo,
+  onEntrarConCuenta,
 }: {
   datos: Datos;
   aviso: string | null;
   onEntrar: (id: string) => void;
   onNuevo: () => void;
+  onEntrarConCuenta: () => void;
 }) {
   // El último que jugó aparece primero.
   const perfiles = [...datos.perfiles].sort((a, b) => (a.id === datos.ultimoPerfil ? -1 : b.id === datos.ultimoPerfil ? 1 : 0));
@@ -47,6 +49,9 @@ export function Inicio({
           </ul>
           <button className="boton" onClick={onNuevo}>
             Nuevo jugador
+          </button>
+          <button className="enlace" onClick={onEntrarConCuenta}>
+            Entrar con mi cuenta
           </button>
         </section>
       ) : (

@@ -265,3 +265,25 @@ a.boton {
 .fila-codigo input {
   width: 100%;
 }
+
+/* Fase 5e: cuenta (mail y código). */
+.cuenta .entrar-codigo {
+  gap: 10px;
+}
+.cuenta .entrar-codigo input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 1.1rem;
+  border-radius: var(--radio);
+  border: 2px solid var(--amarillo);
+}
+.cuenta #codigo-cuenta {
+  font-size: 1.4rem;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+.cuenta .cartel > .boton {
+  margin-top: 10px;
+}

@@ -8,10 +8,13 @@ export function NuevoJugador({
   datos,
   onCrear,
   onVolver,
+  onEntrarConCuenta,
 }: {
   datos: Datos;
   onCrear: (nuevo: { nombre: string; retrato: IdRetrato; reverso: IdReverso }) => void;
   onVolver: (() => void) | null;
+  /** Fase 5e: traer un jugador guardado en la nube (celular nuevo). */
+  onEntrarConCuenta?: () => void;
 }) {
   const [nombre, setNombre] = useState('');
   const [elegido, setElegido] = useState<IdRetrato | null>(null);
@@ -88,6 +91,11 @@ export function NuevoJugador({
       <button className="boton principal" onClick={crear}>
         Crear y entrar a la mesa
       </button>
+      {onEntrarConCuenta && (
+        <button className="enlace" onClick={onEntrarConCuenta}>
+          ¿Ya guardaste tu jugador en la nube? Entrá con tu cuenta
+        </button>
+      )}
     </main>
   );
 }

@@ -17,7 +17,8 @@
     "servidor:probar": "node --env-file=.env scripts/probar-servidor.mjs",
     "servidor:salas": "node --env-file=.env scripts/probar-salas.mjs",
     "servidor:robot": "node --env-file=.env scripts/amigo-robot.mjs",
-    "servidor:tiempo": "node --env-file=.env scripts/probar-tiempo.mjs"
+    "servidor:tiempo": "node --env-file=.env scripts/probar-tiempo.mjs",
+    "servidor:cuentas": "node --env-file=.env scripts/probar-cuentas.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
