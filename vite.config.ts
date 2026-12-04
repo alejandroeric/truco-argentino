@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // En GitHub Pages la app vive en /truco-argentino/ (lo pone el control automático con BASE).
+  base: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BASE ?? '/',
   plugins: [
     react(),
     // App instalable (ícono en el celular, pantalla completa) y offline contra la máquina.

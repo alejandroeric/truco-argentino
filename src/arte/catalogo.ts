@@ -35,7 +35,7 @@ export function retrato(id: IdRetrato): Retrato {
 }
 
 export function urlRetrato(id: IdRetrato, ancho: (typeof ANCHOS_RETRATO)[number]): string {
-  return `/arte/retratos/${id}-${ancho}.webp`;
+  return `${import.meta.env.BASE_URL}arte/retratos/${id}-${ancho}.webp`;
 }
 
 /** srcset para que el navegador elija el tamaño justo según la pantalla. */
@@ -44,15 +44,15 @@ export function srcsetRetrato(id: IdRetrato): string {
 }
 
 export const LOGOS = {
-  principal: { src: '/arte/logos/logo-principal-480.webp', srcset: '/arte/logos/logo-principal-480.webp 480w, /arte/logos/logo-principal-960.webp 960w' },
-  interno: { src: '/arte/logos/logo-interno-320.webp', srcset: '/arte/logos/logo-interno-320.webp 320w, /arte/logos/logo-interno-640.webp 640w' },
+  principal: { src: `${import.meta.env.BASE_URL}arte/logos/logo-principal-480.webp`, srcset: `${import.meta.env.BASE_URL}arte/logos/logo-principal-480.webp 480w, ${import.meta.env.BASE_URL}arte/logos/logo-principal-960.webp 960w` },
+  interno: { src: `${import.meta.env.BASE_URL}arte/logos/logo-interno-320.webp`, srcset: `${import.meta.env.BASE_URL}arte/logos/logo-interno-320.webp 320w, ${import.meta.env.BASE_URL}arte/logos/logo-interno-640.webp 640w` },
 } as const;
 
 /** Naipes de Eric (arte/naipes): uno por carta, en tres tamaños. */
 export const ANCHOS_NAIPE = [160, 320, 630] as const;
 
 export function urlNaipe(carta: { numero: number; palo: string }, ancho: (typeof ANCHOS_NAIPE)[number]): string {
-  return `/arte/naipes/${carta.numero}-${carta.palo}-${ancho}.webp`;
+  return `${import.meta.env.BASE_URL}arte/naipes/${carta.numero}-${carta.palo}-${ancho}.webp`;
 }
 
 export function srcsetNaipe(carta: { numero: number; palo: string }): string {
@@ -77,5 +77,5 @@ export const REVERSOS: readonly Reverso[] = [
 export const ANCHOS_REVERSO = [120, 240, 480] as const;
 
 export function srcsetReverso(id: IdReverso): string {
-  return ANCHOS_REVERSO.map((a) => `/arte/reversos/${id}-${a}.webp ${a}w`).join(', ');
+  return ANCHOS_REVERSO.map((a) => `${import.meta.env.BASE_URL}arte/reversos/${id}-${a}.webp ${a}w`).join(', ');
 }

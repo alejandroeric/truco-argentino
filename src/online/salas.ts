@@ -31,7 +31,8 @@ export function guardarSala(s: Sala | null): void {
 }
 
 /** El link para invitar: abre el juego y entra directo a la sala. */
-export function linkDeSala(codigo: string, origen = globalThis.location?.origin ?? ''): string {
+// (en GitHub Pages la app vive en una subcarpeta: BASE_URL la agrega)
+export function linkDeSala(codigo: string, origen = `${globalThis.location?.origin ?? ''}${import.meta.env.BASE_URL.replace(/\/$/, '')}`): string {
   return `${origen}/?sala=${encodeURIComponent(codigo)}`;
 }
 
