@@ -679,3 +679,23 @@ describe('después de una parda', () => {
     }
   });
 });
+
+describe('primera ganada con el ancho de espada', () => {
+  it('en segunda tira la baja y guarda el ancho (los tres niveles)', () => {
+    const c = (numero: number, palo: Carta['palo']) => ({ numero, palo }) as Carta;
+    for (const dif of NIVELES) {
+      for (let i = 0; i < 12; i++) {
+        // La IA es mano: gana la primera con el 3 y le cantó truco al rival, que quiso.
+        const p = escenario([c(4, 'basto'), c(5, 'espada'), c(6, 'oro')], [c(3, 'oro'), c(1, 'espada'), c(4, 'copa')], [
+          [IA, { tipo: 'jugarCarta', carta: c(3, 'oro') }],
+          [0, { tipo: 'jugarCarta', carta: c(4, 'basto') }],
+          [IA, TRUCO],
+          [0, QUIERO],
+        ], { repartidor: 0 });
+        const accion = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1)).decidir(vistaDelJugador(p, IA));
+        if (accion.tipo !== 'jugarCarta') continue; // puede cantar retruco antes, y está bien
+        expect(accion.carta, `${dif}, caso ${i}`).toEqual(c(4, 'copa'));
+      }
+    }
+  });
+});

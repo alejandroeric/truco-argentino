@@ -681,9 +681,24 @@ export class JugadorIA {
     }
   }
 
+  /**
+   * Caso puntual: ganó la primera y tiene el 1 de espada. En segunda tira la más baja y guarda el
+   * ancho: si pierde la segunda gana en tercera igual, y mientras tanto el rival puede subir la
+   * apuesta. La mano ya está ganada, así que acá no hay errores a propósito (ningún nivel).
+   */
+  private guardarElAncho(ctx: Contexto): Accion | null {
+    const { v, est } = ctx;
+    const tieneAncho = v.misCartas.some((c) => c.numero === 1 && c.palo === 'espada');
+    if (!(est.res.length === 1 && est.res[0] === 0 && tieneAncho && v.misCartas.length > 1)) return null;
+    this.ultimaRazon = 'ganó la primera y tiene el ancho de espada: tira la más baja y lo guarda';
+    return { tipo: 'jugarCarta', carta: [...v.misCartas].sort((a, b) => jerarquia(a) - jerarquia(b))[0]! };
+  }
+
   /** Si hay una carta del rival en la mesa, la mata con la más baja que pueda; si no, la más alta. */
   private cartaDePrincipiante(ctx: Contexto): Accion {
     const { v, est } = ctx;
+    const guarda = this.guardarElAncho(ctx);
+    if (guarda) return guarda;
     const ordenadas = [...v.misCartas].sort((a, b) => jerarquia(a) - jerarquia(b));
     // En la ronda que define la mano (por ejemplo, la segunda después de una parda) ni el
     // principiante se equivoca: ahí se juega todo.
@@ -704,6 +719,8 @@ export class JugadorIA {
     const evaluadas = evaluarCartas(est, ctx.cre);
     const jugar = (carta: Carta): Accion => ({ tipo: 'jugarCarta', carta });
 
+    const guarda = this.guardarElAncho(ctx);
+    if (guarda) return guarda;
     // En la ronda que define la mano no hay errores a propósito.
     const define = esRondaDefinitoria(est);
     if (!define && this.azar() < this.hab.errores) {
@@ -724,10 +741,10 @@ export class JugadorIA {
       this.ultimaRazon = `la ronda define la mano: juega la más alta (${pct(mejor)} de ganar)`;
       return jugar([...parejas].sort((a, b) => jerarquia(b) - jerarquia(a))[0]!);
     }
+    const enPrimera = est.res.length === 0;
     if (parejas.length === 1 || this.hab.cartaFuerte === 'no') return jugar(parejas[0]!);
 
     // Entre cartas igual de buenas: esconder la alta en primera (según personalidad) o variar.
-    const enPrimera = est.res.length === 0;
     if (enPrimera && this.azar() < this.pers.escondeAltas) {
       return jugar([...parejas].sort((a, b) => jerarquia(a) - jerarquia(b))[0]!);
     }
