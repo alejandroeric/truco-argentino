@@ -142,8 +142,8 @@ export class Locutor {
     private readonly azar: () => number,
     /** Probabilidad de decir una frase en un momento (no aplica a sentarse ni al final). */
     private readonly probFrase = 1 / 3,
-    /** Probabilidad de cantar con verso. */
-    private readonly probVerso = 1 / 4,
+    /** Probabilidad de cantar con verso (1 de cada 3, lo pidió Eric el 2026-12-04). */
+    private readonly probVerso = 1 / 3,
   ) {}
 
   /** La frase del rival para estos momentos, o null si esta vez se calla. */
