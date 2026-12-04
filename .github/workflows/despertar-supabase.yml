@@ -1,0 +1,26 @@
+# Supabase (plan gratis) pausa el proyecto si pasa una semana sin uso, y el online dejaría de
+# andar. Dos veces por semana se le hace una consulta mínima para que siga despierto.
+name: Mantener despierto Supabase
+
+on:
+  schedule:
+    - cron: '17 9 * * 1,4' # lunes y jueves, 6:17 de Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta mínima a la base (con la clave publicable; RLS no deja ver nada)
+        run: |
+          estado=$(curl -s -o /dev/null -w "%{http_code}" \
+            "$URL/rest/v1/partidas?select=id&limit=1" \
+            -H "apikey: $CLAVE" -H "Authorization: Bearer $CLAVE")
+          echo "Supabase respondió $estado"
+          test "$estado" = "200"
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          CLAVE: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
