@@ -16,3 +16,6 @@ muestras-voces/
 
 # Caché del compilador de TypeScript
 *.tsbuildinfo
+
+# Zip original de la baraja (57 MB): repite arte/naipes/cartas, que tiene los bastos corregidos
+arte/naipes/*.zip
