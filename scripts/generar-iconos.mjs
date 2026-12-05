@@ -1,9 +1,9 @@
-// Arma los íconos de la app (se corre una vez): el medallón "TA" de Eric (arte/botones/boton app.jpeg).
+// Arma los íconos de la app (se corre una vez): el medallón "TA" de Eric con cartas españolas (arte/botones/nuevologo.jpeg).
 //   node scripts/generar-iconos.mjs
 import sharp from 'sharp';
 
 const FONDO = '#10291c';
-const ORIGEN = 'arte/botones/boton app.jpeg';
+const ORIGEN = 'arte/botones/nuevologo.jpeg';
 
 /** El medallón recortado en círculo (sin el blanco de las esquinas), de `lado` píxeles. */
 async function medallon(lado) {
