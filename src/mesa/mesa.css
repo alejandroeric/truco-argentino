@@ -783,3 +783,38 @@
   z-index: 19;
   background: rgb(0 0 0 / 0.35);
 }
+
+/* Bajada de los naipes: la carta vuela de la mano al paño; la del rival se da vuelta en el aire. */
+.hueco .vuelo {
+  position: relative;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.hueco .vuelo .cara,
+.hueco .vuelo .dorso {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.hueco .vuelo .cara {
+  transform: rotateY(0deg); /* necesario para que el dorso tape la cara mientras gira */
+}
+.hueco .vuelo .dorso {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+.hueco .vuelo .dorso .reverso {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.55);
+}
+/* La carta que perdió la ronda se apaga un poco. */
+.hueco .naipe {
+  transition: filter 0.4s ease;
+}
+.hueco.pierde .naipe {
+  filter: brightness(0.7) saturate(0.75);
+}

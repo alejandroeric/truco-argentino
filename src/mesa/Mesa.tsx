@@ -1,8 +1,8 @@
 // Mesa de juego (DISENO.md 6.4): paño con luz cenital, rival arriba, rondas en el centro, tu mano
 // abajo y los cantos al alcance del pulgar. El movimiento llega en la etapa 3c.
 import { BotonReglas } from '../reglas/Reglas';
-import { motion, useAnimate, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { animate, motion, useAnimate, useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   aplicarAccion,
   crearPartido,
@@ -190,6 +190,11 @@ export function Mesa({
   }
 
   function aplicar(j: Jugador, accion: Accion, versoElegido?: Dicho) {
+    // De dónde sale tu carta (la mano o donde la soltaste), para que vuele hasta el paño.
+    if (j === YO && accion.tipo === 'jugarCarta') {
+      const id = idCarta(accion.carta);
+      anotarOrigen(id, document.querySelector(`[data-carta="${id}"]`));
+    }
     if (online) {
       // Online: la jugada la valida y la aplica el servidor; acá se presenta cuando vuelve.
       if (j !== YO) return;
@@ -254,7 +259,9 @@ export function Mesa({
     }
     setPartido(r.partido);
     const evento = nivelDeEvento(partido, r.partido, j, accion);
-    sonido.efectos(sonidosDeJugada(partido, r.partido, j, accion, evento));
+    const sonidos = sonidosDeJugada(partido, r.partido, j, accion, evento);
+    if (accion.tipo === 'jugarCarta' && !reducir) setTimeout(() => sonido.efectos(sonidos), DURACION_VUELO * 1000 - 60);
+    else sonido.efectos(sonidos);
     if (evento) sentir(evento);
   }
 
@@ -495,8 +502,25 @@ export function Mesa({
           return (
             <div key={i} className={`ronda ${resultado === null ? '' : 'jugada'}`}>
               <span className="titulo">{['Primera', 'Segunda', 'Tercera'][i]}</span>
-              <Hueco carta={r?.cartas[RIVAL] ?? null} gana={resultado === RIVAL} destello={destello?.ronda === i && resultado === RIVAL} reducir={reducir} columna={i} />
-              <Hueco carta={r?.cartas[YO] ?? null} gana={resultado === YO} destello={destello?.ronda === i && resultado === YO} reducir={reducir} columna={i} />
+              <Hueco
+                carta={r?.cartas[RIVAL] ?? null}
+                gana={resultado === RIVAL}
+                pierde={resultado === YO}
+                destello={destello?.ronda === i && resultado === RIVAL}
+                reducir={reducir}
+                columna={i}
+                deRival
+                reverso={reverso}
+              />
+              <Hueco
+                carta={r?.cartas[YO] ?? null}
+                gana={resultado === YO}
+                pierde={resultado === RIVAL}
+                destello={destello?.ronda === i && resultado === YO}
+                reducir={reducir}
+                columna={i}
+                reverso={reverso}
+              />
               <span className="resultado">
                 {resultado === null ? '' : resultado === 'parda' ? 'Parda' : resultado === YO ? 'Ganaste' : `Ganó ${pronombre}`}
               </span>
@@ -556,6 +580,7 @@ export function Mesa({
           return (
             <motion.button
               key={id}
+              data-carta={id}
               className={`carta-mia ${elegida === id ? 'elegida' : ''}`}
               disabled={!accion}
               aria-pressed={elegida === id}
@@ -804,33 +829,102 @@ function Mazo({ reverso, texto }: { reverso: IdReverso; texto: string }) {
   );
 }
 
+/** Cuánto tarda una carta en viajar de la mano al paño (segundos). */
+const DURACION_VUELO = 0.4;
+
+/** Desde dónde salió cada carta (su rectángulo en pantalla), para que vuele hasta el paño. */
+const origenes = new Map<string, DOMRect>();
+function anotarOrigen(id: string, el: Element | null): void {
+  if (el) origenes.set(id, el.getBoundingClientRect());
+}
+
+/** Cada carta cae apenas torcida sobre el paño (de -3 a 3 grados), siempre igual para la misma carta. */
+function inclinacion(carta: Carta): number {
+  return ((carta.numero * 7 + carta.palo.charCodeAt(0) + carta.palo.length * 3) % 7) - 3;
+}
+
 function Hueco({
   carta,
   gana,
+  pierde,
   destello,
   reducir,
   columna,
+  deRival = false,
+  reverso,
 }: {
   carta: Carta | null;
   gana: boolean;
+  /** La ronda la ganó el otro: la carta se apaga un poco. */
+  pierde: boolean;
   destello: boolean;
   reducir: boolean;
   /** 0, 1 o 2: el zoom crece hacia el centro para no salirse de la pantalla. */
   columna: number;
+  /** La carta es del rival: sale de su mano boca abajo y se da vuelta en el aire. */
+  deRival?: boolean;
+  reverso: IdReverso;
 }) {
+  const vuelo = useRef<HTMLDivElement>(null);
+  const primerDibujo = useRef(true);
+  const id = carta ? idCarta(carta) : null;
+
+  // La carta viaja desde la mano (o desde donde la soltaste) hasta su lugar en el paño. Si ya
+  // estaba al abrir la mesa (por ejemplo, al volver a una sala online), no vuela.
+  useLayoutEffect(() => {
+    const esPrimerDibujo = primerDibujo.current;
+    primerDibujo.current = false;
+    const el = vuelo.current;
+    if (esPrimerDibujo || !carta || !el) return;
+    const giro = inclinacion(carta);
+    if (reducir) return;
+    const destino = el.getBoundingClientRect();
+    const origen = origenes.get(id!) ?? (deRival ? document.querySelector('.mano-rival')?.getBoundingClientRect() : undefined);
+    origenes.delete(id!);
+    if (!origen || destino.width === 0) {
+      void animate(el, { opacity: [0, 1], y: [24, 0] }, { duration: 0.3 });
+      return;
+    }
+    const dx = origen.left + origen.width / 2 - (destino.left + destino.width / 2);
+    const dy = origen.top + origen.height / 2 - (destino.top + destino.height / 2);
+    // Tu carta sale con su tamaño de la mano; la del rival, chica desde su lado de la mesa.
+    const escala = deRival ? 0.7 : Math.min(2, Math.max(0.5, origen.width / destino.width));
+    void animate(
+      el,
+      {
+        x: [dx, 0],
+        y: [dy, 0],
+        scale: [escala, 1.06, 1], // un mínimo rebote al apoyarse
+        rotate: [deRival ? -14 : 10, giro],
+        rotateY: [deRival ? 180 : 0, 0],
+      },
+      { duration: DURACION_VUELO, ease: [0.22, 0.8, 0.3, 1], scale: { duration: DURACION_VUELO, times: [0, 0.8, 1] } },
+    );
+    // Solo cuando aparece una carta nueva en este lugar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
   return carta ? (
-    // La carta llega al paño deslizándose (nivel 1) y la ganadora destella (nivel 2).
+    // La carta llega volando al paño (nivel 1) y la ganadora destella (nivel 2).
     <motion.div
-      className={`hueco ${gana ? 'gana' : ''} ${destello ? 'destello' : ''}`}
-      initial={reducir ? false : { y: 28, opacity: 0, scale: 0.92 }}
-      animate={{ y: 0, opacity: 1, scale: destello ? [1, 1.12, 1] : 1 }}
+      className={`hueco ${gana ? 'gana' : ''} ${pierde ? 'pierde' : ''} ${destello ? 'destello' : ''}`}
+      animate={{ scale: destello ? [1, 1.12, 1] : 1 }}
       transition={{ type: 'spring', duration: reducir ? 0 : 0.4, bounce: 0.2 }}
       // Zoom para ver bien la carta: mouse encima o dedo apoyado.
       whileHover={{ scale: 2.1, zIndex: 8 }}
       whileTap={{ scale: 2.1, zIndex: 8 }}
       style={{ originX: columna === 0 ? 0 : columna === 2 ? 1 : 0.5 }}
     >
-      <Naipe carta={carta} ancho={88} />
+      <div className="vuelo" ref={vuelo} style={{ transform: `rotate(${inclinacion(carta)}deg)` }}>
+        <div className="cara">
+          <Naipe carta={carta} ancho={88} />
+        </div>
+        {deRival && (
+          <div className="dorso" aria-hidden="true">
+            <Reverso id={reverso} ancho={88} />
+          </div>
+        )}
+      </div>
     </motion.div>
   ) : (
     <div className="hueco vacio" />
