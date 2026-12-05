@@ -251,7 +251,7 @@ export function App() {
   return (
     <>
       {vista}
-      {tranquila && <AvisosApp />}
+      <AvisosApp visible={tranquila} />
     </>
   );
 }
