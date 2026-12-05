@@ -539,6 +539,13 @@ export class JugadorIA {
       this.ultimaRazon = 'su carta ya está a la vista: cantar solo podría regalar puntos';
       return null;
     }
+    // Lógica pura: con la mano ganada seguro en la ronda que define, canta siempre (truco, retruco o
+    // vale cuatro). No arriesga nada y, aunque tenga el chico asegurado y la cuenta le dé igual,
+    // callarse ahí no tiene sentido (caso de Eric con el 7 de oro, 2026-12-05).
+    if (ctx.pTruco >= 0.999 && esRondaDefinitoria(est)) {
+      this.ultimaRazon = 'gana la mano seguro: canta';
+      return { tipo: 'cantarTruco' };
+    }
     const actual = valorTruco(v.truco.nivel);
     const siguiente = valorTruco((v.truco.nivel + 1) as 1 | 2 | 3);
     const pNo = this.pRivalNoQuiereTruco(ctx);

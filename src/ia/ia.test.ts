@@ -723,3 +723,25 @@ describe('con su última carta a la vista', () => {
     }
   });
 });
+
+describe('con la mano ganada en la ronda que define', () => {
+  it('el rival juega primero en tercera y el 7 de oro lo mata: canta siempre, aunque tenga el chico asegurado', () => {
+    const c = (numero: number, palo: Carta['palo']) => ({ numero, palo }) as Carta;
+    for (const puntos of [[10, 29], [10, 27], [28, 10]] as [number, number][]) {
+      for (const dif of NIVELES) {
+        for (let i = 0; i < 15; i++) {
+          // La IA es mano: gana primera (12 a 11), pierde segunda (5 a 6); en tercera el rival tira un 5.
+          const p = escenario([c(11, 'espada'), c(6, 'espada'), c(5, 'oro')], [c(12, 'copa'), c(5, 'basto'), c(7, 'oro')], [
+            [IA, { tipo: 'jugarCarta', carta: c(12, 'copa') }],
+            [0, { tipo: 'jugarCarta', carta: c(11, 'espada') }],
+            [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+            [0, { tipo: 'jugarCarta', carta: c(6, 'espada') }],
+            [0, { tipo: 'jugarCarta', carta: c(5, 'oro') }],
+          ], { repartidor: 0, puntos });
+          const accion = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1)).decidir(vistaDelJugador(p, IA));
+          expect(accion.tipo, `${puntos.join('-')}, ${dif}, caso ${i}`).toBe('cantarTruco');
+        }
+      }
+    }
+  });
+});
