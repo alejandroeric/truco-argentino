@@ -22,6 +22,13 @@ export function variantes(nombre: string, rutas: readonly string[]): string[] {
   return rutas.filter((r) => patron.test(r)).sort();
 }
 
+/**
+ * Las voces suenan bajas en el parlante del celular (pedido de Eric): el canal de voces lleva un
+ * refuerzo de volumen y un limitador, para que suban sin saturarse en las frases más gritadas.
+ */
+const REFUERZO_VOCES = 2.2;
+const refuerzo = (canal: Canal): number => (canal === 'voces' ? REFUERZO_VOCES : 1);
+
 class MotorSonido {
   private ctx: AudioContext | null = null;
   private canales = new Map<Canal, GainNode>();
@@ -37,8 +44,19 @@ class MotorSonido {
       this.ctx = new AudioContext();
       for (const canal of ['efectos', 'voces', 'ambiente'] as Canal[]) {
         const g = this.ctx.createGain();
-        g.gain.value = this.volumen[canal];
-        g.connect(this.ctx.destination);
+        g.gain.value = this.volumen[canal] * refuerzo(canal);
+        if (canal === 'voces') {
+          // Limitador: con el refuerzo, los picos se aplastan en vez de romperse.
+          const limitador = this.ctx.createDynamicsCompressor();
+          limitador.threshold.value = -8;
+          limitador.knee.value = 4;
+          limitador.ratio.value = 12;
+          limitador.attack.value = 0.003;
+          limitador.release.value = 0.2;
+          g.connect(limitador).connect(this.ctx.destination);
+        } else {
+          g.connect(this.ctx.destination);
+        }
         this.canales.set(canal, g);
       }
     }
@@ -50,7 +68,7 @@ class MotorSonido {
   configurar(a: AjustesEfectos): void {
     this.volumen = { ...a.volumen };
     if (this.ctx) {
-      for (const [canal, g] of this.canales) g.gain.setTargetAtTime(this.volumen[canal], this.ctx.currentTime, 0.05);
+      for (const [canal, g] of this.canales) g.gain.setTargetAtTime(this.volumen[canal] * refuerzo(canal), this.ctx.currentTime, 0.05);
     }
   }
 
