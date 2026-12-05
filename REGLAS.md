@@ -53,7 +53,8 @@ Ejemplos: 7 y 6 de copa + 1 de espada = 33. 12 y 3 de oro + 5 de basto = 23. 4 d
 ## 2. El partido
 
 ### 2.1 Formato **[Decisión de Eric]**
-- El partido se juega **siempre al mejor de 3 chicos**. Gana quien gana dos (1.1, Definiciones I).
+- El partido se juega **al mejor de 3 chicos** (gana quien gana dos) o **a 1 chico**, según se elija al
+  armar la mesa contra la máquina; el online es siempre al mejor de 3 (1.1, Definiciones I). **[Decisión de Eric, 2026-12-05]**
 - Cada chico se juega a **30 puntos** (malas y buenas) o a **15 puntos**, según se elija al empezar.
   - A 30: malas son los primeros 15 puntos; se entra en buenas al llegar a 16 (Definiciones II, III).
   - A 15: no hay buenas.

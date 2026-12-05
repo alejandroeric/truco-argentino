@@ -197,7 +197,10 @@ export class Locutor {
         : esTiraBrava(antes, j, accion)
           ? 'tiraBrava'
           : cantoConVerso(antes, accion);
-    if (!canto || this.silencio < DESCANSO || this.azar() >= Math.max(this.probVerso, this.ganasDeHablar())) return null;
+    if (!canto) return null;
+    // La flor se canta SIEMPRE con verso (pedido de Eric); lo demás, según el ritmo de la charla.
+    const siempre = canto === 'flor';
+    if (!siempre && (this.silencio < DESCANSO || this.azar() >= Math.max(this.probVerso, this.ganasDeHablar()))) return null;
     const posibles = versosPara(canto, contextoVerso(antes, j, oyenteEsMujer, accion));
     let opciones = posibles.filter((v) => !this.usadas.has(`verso-${v.id}`));
     if (opciones.length === 0) opciones = posibles.filter((v) => `verso-${v.id}` !== this.ultima);

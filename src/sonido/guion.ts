@@ -302,10 +302,10 @@ export const VERSOS: readonly Verso[] = [
   { id: 'suenos', canto: 'tiraBrava', texto: 'Con este no me ganás ni en sueños.' },
   { id: 'patron', canto: 'tiraBrava', condicion: 'anchoDeEspada', texto: 'Ahí tenés el patrón de la mesa.' },
   // --- Tercera tanda de Eric (2026-12-04): vale cuatro, real envido, retruco, contraflor y flor ---
+  // Los de "quiero retruco" / "quiero vale cuatro" salen respondiendo o cantándolo después (2026-12-05).
   {
     id: 'quebracho',
     canto: 'valeCuatro',
-    condicion: 'respondeTruco',
     texto: 'Pucha que es lindo el campo cuando florece el quebracho; ¡ahí te va por si sos guapo: quiero vale cuatro!',
     paraElla: 'Pucha que es lindo el campo cuando florece el quebracho; ¡ahí te va por si sos guapa: quiero vale cuatro!',
   },
@@ -319,7 +319,6 @@ export const VERSOS: readonly Verso[] = [
   {
     id: 'matrero',
     canto: 'valeCuatro',
-    condicion: 'respondeTruco',
     texto: 'No me asusta ni el pampero ni el bramido del toro matrero; ¡te juego hasta el recado: quiero vale cuatro, compañero!',
     paraElla: null,
   },
@@ -334,27 +333,23 @@ export const VERSOS: readonly Verso[] = [
   {
     id: 'vaina',
     canto: 'retruco',
-    condicion: 'respondeTruco',
     texto: 'No me corre con la vaina quien no sabe usar facón; ¡ponga el pecho en la partida: quiero retruco, patrón!',
     paraElla: null,
   },
   {
     id: 'tranquera',
     canto: 'retruco',
-    condicion: 'respondeTruco',
     texto: 'Ya que viene tan ligero galopando por el llano, ¡frénese en esta tranquera: quiero retruco, paisano!',
     paraElla: null,
   },
   {
     id: 'diablo',
     canto: 'retruco',
-    condicion: 'respondeTruco',
     texto: 'Aunque me vea callado cebando un mate en la sombra, le tiro un quiero retruco ¡que hasta el diablo se le asombra!',
   },
   {
     id: 'florete',
     canto: 'retruco',
-    condicion: 'respondeTruco',
     texto: "Mucho humo en la mesa, mucho verso y firulete; ¡te canto quiero retruco pa' que guardes el florete!",
   },
   {

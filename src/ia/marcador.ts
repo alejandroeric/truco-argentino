@@ -33,15 +33,15 @@ export function probGanarChico(a: number, b: number, objetivo: number): number {
   return tabla[a]![b]!;
 }
 
-/** Probabilidad de ganar el partido (al mejor de 3) desde un chico que recién empieza. */
-function desdeChicoNuevo(chicosYo: number, chicosEl: number): number {
-  if (chicosYo >= CHICOS_PARA_GANAR) return 1;
-  if (chicosEl >= CHICOS_PARA_GANAR) return 0;
-  return 0.5 * desdeChicoNuevo(chicosYo + 1, chicosEl) + 0.5 * desdeChicoNuevo(chicosYo, chicosEl + 1);
+/** Probabilidad de ganar el partido desde un chico que recién empieza (gana el que llega a `necesarios`). */
+function desdeChicoNuevo(chicosYo: number, chicosEl: number, necesarios: number): number {
+  if (chicosYo >= necesarios) return 1;
+  if (chicosEl >= necesarios) return 0;
+  return 0.5 * desdeChicoNuevo(chicosYo + 1, chicosEl, necesarios) + 0.5 * desdeChicoNuevo(chicosYo, chicosEl + 1, necesarios);
 }
 
-export function probGanarPartido(chicosYo: number, chicosEl: number, pChico: number): number {
-  return pChico * desdeChicoNuevo(chicosYo + 1, chicosEl) + (1 - pChico) * desdeChicoNuevo(chicosYo, chicosEl + 1);
+export function probGanarPartido(chicosYo: number, chicosEl: number, pChico: number, necesarios = CHICOS_PARA_GANAR): number {
+  return pChico * desdeChicoNuevo(chicosYo + 1, chicosEl, necesarios) + (1 - pChico) * desdeChicoNuevo(chicosYo, chicosEl + 1, necesarios);
 }
 
 export interface Marcador {
@@ -49,6 +49,8 @@ export interface Marcador {
   puntos: readonly [number, number];
   chicos: readonly [number, number];
   objetivo: number;
+  /** Chicos que hay que ganar (1 o 2). Si falta, 2 (al mejor de 3). */
+  necesarios?: number;
 }
 
 /**
@@ -65,7 +67,7 @@ export function utilidad(m: Marcador, gano: number, gana: number, modo: 'puntos'
   const b = Math.min(m.objetivo, m.puntos[el] + gana);
   const pChico = a >= m.objetivo ? 1 : b >= m.objetivo ? 0 : probGanarChico(a, b, m.objetivo);
   if (modo === 'chico') return pChico;
-  return probGanarPartido(m.chicos[m.yo], m.chicos[el], pChico);
+  return probGanarPartido(m.chicos[m.yo], m.chicos[el], pChico, m.necesarios);
 }
 
 /** ¿Perder esta cantidad de puntos le da el chico al rival? */

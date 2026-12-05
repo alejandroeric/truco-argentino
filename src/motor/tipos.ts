@@ -9,10 +9,17 @@ export const JUGADORES: readonly Jugador[] = [0, 1];
 export interface Config {
   puntosPorChico: 15 | 30;
   conFlor: boolean;
+  /** Partido a 1 chico o al mejor de 3 (si falta, 3: así las partidas viejas y el online siguen igual). */
+  chicos?: 1 | 3;
 }
 
-/** Chicos necesarios para ganar el partido: al mejor de 3 (REGLAS 2.1). */
+/** Chicos necesarios para ganar el partido al mejor de 3 (REGLAS 2.1). */
 export const CHICOS_PARA_GANAR = 2;
+
+/** Chicos que hay que ganar según la configuración: 1 si es a un chico, 2 si es al mejor de 3. */
+export function chicosParaGanar(config: Config): number {
+  return config.chicos === 1 ? 1 : CHICOS_PARA_GANAR;
+}
 
 export type CantoEnvido = 'envido' | 'realEnvido' | 'faltaEnvido';
 export type Declaracion = { tipo: 'puntos'; puntos: number } | { tipo: 'sonBuenas' };

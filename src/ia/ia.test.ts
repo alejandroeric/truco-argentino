@@ -699,3 +699,27 @@ describe('primera ganada con el ancho de espada', () => {
     }
   });
 });
+
+describe('con su última carta a la vista', () => {
+  it('jugó un 4 en la última ronda y le cantan retruco: nunca sube a vale cuatro (los tres niveles)', () => {
+    const c = (numero: number, palo: Carta['palo']) => ({ numero, palo }) as Carta;
+    for (const dif of NIVELES) {
+      for (let i = 0; i < 20; i++) {
+        // La IA es mano. Primera la gana el rival; en segunda la IA canta truco (quieren) y la gana;
+        // en tercera la IA juega el 4 y el rival le canta retruco.
+        const p = escenario([c(6, 'espada'), c(2, 'basto'), c(7, 'copa')], [c(5, 'copa'), c(3, 'oro'), c(4, 'basto')], [
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'copa') }],
+          [0, { tipo: 'jugarCarta', carta: c(6, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(2, 'basto') }],
+          [IA, TRUCO],
+          [0, QUIERO],
+          [IA, { tipo: 'jugarCarta', carta: c(3, 'oro') }],
+          [IA, { tipo: 'jugarCarta', carta: c(4, 'basto') }],
+          [0, TRUCO],
+        ], { repartidor: 0 });
+        const accion = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1)).decidir(vistaDelJugador(p, IA));
+        expect(accion.tipo, `${dif}, caso ${i}`).not.toBe('cantarTruco');
+      }
+    }
+  });
+});

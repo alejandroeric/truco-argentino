@@ -31,11 +31,11 @@ describe('guion de voces', () => {
   it('los versos con condición solo salen cuando la jugada la cumple', () => {
     expect(versosPara('retruco', ctx).map((v) => v.id)).not.toContain('primero');
     expect(versosPara('retruco', { ...ctx, respondeTruco: true }).map((v) => v.id)).toContain('primero');
-    // Sin condición: los que no dicen "quiero" (no responden a nada) y no hablan del as.
-    expect(versosPara('valeCuatro', ctx).map((v) => v.id).sort()).toEqual(['atao', 'gardel']);
+    // Sin condición: todos menos el del as.
+    expect(versosPara('valeCuatro', ctx).map((v) => v.id).sort()).toEqual(['atao', 'gardel', 'matrero', 'quebracho']);
     expect(versosPara('valeCuatro', { ...ctx, rivalJugoUnAs: true }).map((v) => v.id)).toContain('as');
-    // "Quiero vale cuatro" solo cuando responde al retruco del otro.
-    expect(versosPara('valeCuatro', { ...ctx, respondeTruco: true }).map((v) => v.id)).toContain('quebracho');
+    // Al cantar retruco después (sin responder) salen las de "quiero retruco", no "me cantaste primero".
+    expect(versosPara('retruco', ctx).map((v) => v.id).sort()).toEqual(['chiquitas', 'diablo', 'florete', 'tranquera', 'vaina']);
   });
 
   it('contraflor al resto con verso; contra una mujer no salen los que no riman en femenino', () => {

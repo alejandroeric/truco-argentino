@@ -22,7 +22,7 @@ import {
   valorTruco,
 } from './reglas';
 import {
-  CHICOS_PARA_GANAR,
+  chicosParaGanar,
   JUGADORES,
   otro,
   type Accion,
@@ -597,7 +597,7 @@ function terminarMano(p: Partido, motivo: MotivoFin, ganadorTruco: Jugador, punt
 
   if (chicoGanadoPor !== null) {
     p.chicos[chicoGanadoPor] += 1;
-    if (p.chicos[chicoGanadoPor] >= CHICOS_PARA_GANAR) p.ganador = chicoGanadoPor;
+    if (p.chicos[chicoGanadoPor] >= chicosParaGanar(p.config)) p.ganador = chicoGanadoPor;
   }
 
   m.resumen = {
@@ -641,6 +641,6 @@ function mostrarCartas(p: Partido, j: Jugador): void {
   if (p.puntos[rival] >= objetivo) {
     r.chicoGanadoPor = rival;
     p.chicos[rival] += 1;
-    if (p.chicos[rival] >= CHICOS_PARA_GANAR) p.ganador = rival;
+    if (p.chicos[rival] >= chicosParaGanar(p.config)) p.ganador = rival;
   }
 }

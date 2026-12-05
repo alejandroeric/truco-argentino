@@ -19,6 +19,7 @@ export function PrepararPartido({
   const [dificultad, setDificultad] = useState<Dificultad>('canchero');
   const [puntos, setPuntos] = useState<15 | 30>(30);
   const [conFlor, setConFlor] = useState(false);
+  const [chicos, setChicos] = useState<1 | 3>(3);
 
   return (
     <main className="pantalla">
@@ -76,9 +77,27 @@ export function PrepararPartido({
         </div>
       </fieldset>
 
-      <p className="nota">El partido es al mejor de 3 chicos. El rival y su forma de jugar salen al azar.</p>
+      <fieldset>
+        <legend>Chicos</legend>
+        <div className="opciones dos">
+          <label className="opcion">
+            <input type="radio" name="chicos" checked={chicos === 1} onChange={() => setChicos(1)} />
+            <span>
+              1 chico<span className="detalle">Partido rápido</span>
+            </span>
+          </label>
+          <label className="opcion">
+            <input type="radio" name="chicos" checked={chicos === 3} onChange={() => setChicos(3)} />
+            <span>
+              Al mejor de 3<span className="detalle">Gana el que lleva 2</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
 
-      <button className="boton principal" onClick={() => onEmpezar({ puntosPorChico: puntos, conFlor }, dificultad)}>
+      <p className="nota">El rival y su forma de jugar salen al azar.</p>
+
+      <button className="boton principal" onClick={() => onEmpezar({ puntosPorChico: puntos, conFlor, chicos }, dificultad)}>
         Sentarse a jugar
       </button>
     </main>

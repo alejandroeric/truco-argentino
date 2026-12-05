@@ -1,7 +1,7 @@
 // La IA rival. Recibe SOLO la vista de su silla (nunca la partida completa) y decide.
 // Combina: deducción de las cartas del rival, fuerza de su mano, valor de los puntos según
 // el marcador, el perfil del rival, su propia imagen y su personalidad.
-import {
+import { chicosParaGanar,
   crearMazo,
   idCarta,
   jerarquia,
@@ -107,7 +107,7 @@ export class JugadorIA {
   private noRegalarElChico(v: VistaJugador, elegida: Accion): Accion {
     if (elegida.tipo !== 'noQuiero' && elegida.tipo !== 'irseAlMazo') return elegida;
     if (!this.puede(v, { tipo: 'quiero' })) return elegida;
-    const marcador = { yo: v.yo, puntos: v.puntos, chicos: v.chicos, objetivo: v.config.puntosPorChico };
+    const marcador = { yo: v.yo, puntos: v.puntos, chicos: v.chicos, objetivo: v.config.puntosPorChico, necesarios: chicosParaGanar(v.config) };
     let regalo = 0;
     if (v.fase === 'respondiendoEnvido') regalo = puntosEnvidoNoQuerido(v.envido.cantos);
     else if (v.fase === 'respondiendoTruco' && v.truco.pendiente) regalo = valorTruco((v.truco.pendiente.nivel - 1) as 0 | 1 | 2);
@@ -165,7 +165,7 @@ export class JugadorIA {
       yo,
       el,
       soyMano,
-      marcador: { yo, puntos: v.puntos, chicos: v.chicos, objetivo: v.config.puntosPorChico },
+      marcador: { yo, puntos: v.puntos, chicos: v.chicos, objetivo: v.config.puntosPorChico, necesarios: chicosParaGanar(v.config) },
       cre,
       est,
       miEnvido,
@@ -533,6 +533,12 @@ export class JugadorIA {
       this.ultimaRazon = 'cortesía: no se le canta a un 4';
       return null;
     }
+    // Su última carta ya está en la mesa y el rival todavía no jugó: el rival ve con qué juega la IA
+    // y quiere solo si le gana. Cantar no puede sumar nada y puede regalar puntos (caso de Eric).
+    if (v.misCartas.length === 0 && est.mesaYo >= 0 && est.mesaEl < 0) {
+      this.ultimaRazon = 'su carta ya está a la vista: cantar solo podría regalar puntos';
+      return null;
+    }
     const actual = valorTruco(v.truco.nivel);
     const siguiente = valorTruco((v.truco.nivel + 1) as 1 | 2 | 3);
     const pNo = this.pRivalNoQuiereTruco(ctx);
@@ -620,7 +626,10 @@ export class JugadorIA {
       { accion: { tipo: 'quiero' }, valor: this.evTruco(ctx, siQuiero) },
       { accion: { tipo: 'noQuiero' }, valor: this.U(ctx, 0, siNoQuiero) },
     ];
-    if (puedeSubir) {
+    // Su última carta ya está en la mesa y el rival todavía no jugó: el rival ve con qué juega la IA
+    // (por ejemplo un 4) y quiere solo si le gana, así que subir la apuesta solo regala puntos.
+    const cartaALaVista = v.misCartas.length === 0 && ctx.est.mesaYo >= 0 && ctx.est.mesaEl < 0;
+    if (puedeSubir && !cartaALaVista) {
       const masAlto = valorTruco((pendiente.nivel + 1) as 2 | 3);
       const pNo = 0.5 * this.pRivalNoQuiereTruco(ctx);
       opciones.push({
