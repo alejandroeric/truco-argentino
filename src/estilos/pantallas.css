@@ -390,3 +390,10 @@ a.boton {
 .reglas > .boton {
   margin-top: 24px;
 }
+
+/* Versión de la app, al pie de Ajustes. */
+.nota.version {
+  margin-top: 24px;
+  text-align: center;
+  opacity: 0.7;
+}

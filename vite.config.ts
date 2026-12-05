@@ -6,6 +6,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   // En GitHub Pages la app vive en /truco-argentino/ (lo pone el control automático con BASE).
   base: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BASE ?? '/',
+  // Versión visible en Ajustes: cuándo se armó y de qué commit (en GitHub viene GITHUB_SHA).
+  define: {
+    __VERSION__: JSON.stringify({
+      fecha: new Date().toISOString(),
+      commit: ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.GITHUB_SHA ?? '').slice(0, 7),
+    }),
+  },
   plugins: [
     react(),
     // App instalable (ícono en el celular, pantalla completa) y offline contra la máquina.

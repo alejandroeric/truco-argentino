@@ -149,6 +149,15 @@ export function Ajustes({
           </button>
         )}
       </section>
+      <p className="nota version">{textoVersion()}</p>
     </main>
   );
+}
+
+/** "Versión del 04/12, 21:30 (ace30c5)": para saber si el celular ya tiene la última. */
+function textoVersion(): string {
+  const f = new Date(__VERSION__.fecha);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const cuando = `${dos(f.getDate())}/${dos(f.getMonth() + 1)}, ${dos(f.getHours())}:${dos(f.getMinutes())}`;
+  return `Versión del ${cuando}${__VERSION__.commit ? ` (${__VERSION__.commit})` : ' (en desarrollo)'}`;
 }

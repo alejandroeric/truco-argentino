@@ -39,23 +39,35 @@ describe('locutor: qué se dice en la mesa', () => {
     expect(momentosDe(antes, despues, 1, { tipo: 'noQuiero' }, 1)).toContain('porPerder');
   });
 
-  it('no habla en dos momentos seguidos ni repite una frase en el partido', () => {
-    const loc = new Locutor(fijo(0), 1, 0); // siempre querría hablar
+  it('ritmo: después de hablar descansa 2 jugadas y las ganas crecen con el silencio', () => {
+    const loc = new Locutor(fijo(0)); // con azar 0 habla apenas tiene ganas
+    expect(loc.ganasDeHablar()).toBeCloseTo(0.2);
     const a = loc.frase('tanguero', ['ganaMano'], 1);
     expect(a).not.toBeNull();
-    expect(loc.frase('tanguero', ['ganaMano'], 1)).toBeNull(); // acaba de hablar
+    loc.registrarJugada(true);
+    expect(loc.frase('tanguero', ['ganaMano'], 1)).toBeNull(); // descansa
+    loc.registrarJugada(false);
+    expect(loc.frase('tanguero', ['ganaMano'], 1)).toBeNull(); // sigue descansando
+    loc.registrarJugada(false);
     const b = loc.frase('tanguero', ['ganaMano'], 1);
     expect(b).not.toBeNull();
-    expect(b!.archivo).not.toBe(a!.archivo);
-    loc.frase('tanguero', [], 1);
-    expect(loc.frase('tanguero', ['ganaMano'], 1)).toBeNull(); // ya dijo las dos de ese momento
+    expect(b!.archivo).not.toBe(a!.archivo); // no repite en el partido
+    loc.registrarJugada(true);
+    for (let i = 0; i < 3; i++) loc.registrarJugada(false);
+    // Ya dijo las dos de ese momento: vuelve a usarlas, pero nunca repite la última seguida.
+    const c = loc.frase('tanguero', ['ganaMano'], 1);
+    expect(c).not.toBeNull();
+    expect(c!.archivo).not.toBe(b!.archivo);
+    const ganas = new Locutor(fijo(0));
+    for (let i = 0; i < 10; i++) ganas.registrarJugada(false);
+    expect(ganas.ganasDeHablar()).toBeCloseTo(0.75); // tope
   });
 
-  it('al sentarse y al terminar el partido habla siempre', () => {
-    const loc = new Locutor(fijo(0.99), 1 / 3, 0);
-    expect(loc.frase('maestra', ['sentarse'], 1)?.texto).toBeTruthy();
-    expect(loc.frase('maestra', ['pierdePartido'], 1)?.texto).toBeTruthy();
-    expect(loc.frase('maestra', ['ganaMano'], 1)).toBeNull(); // con 0.99 no le toca
+  it('mientras descansa tampoco canta con verso', () => {
+    const p = base();
+    const loc = new Locutor(fijo(0));
+    loc.registrarJugada(true);
+    expect(loc.versoDeLaIA(p, 0, { tipo: 'cantarTruco' }, false)).toBeNull();
   });
 
   it('el verso de la IA no depende de sus cartas: con la misma jugada y el mismo azar, mismo verso', () => {

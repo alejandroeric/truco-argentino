@@ -131,20 +131,41 @@ export function momentosDe(antes: Partido, despues: Partido, actor: Jugador, acc
   return momentos;
 }
 
-/** Lleva la cuenta de lo dicho en el partido para no repetirse ni hablar de más. */
+/** Ritmo de la charla del rival. */
+const DESCANSO = 2; // jugadas calladas después de hablar
+const GANAS_POR_JUGADA = 0.2;
+const GANAS_MAXIMAS = 0.75;
+
+/**
+ * Lleva la cuenta de lo dicho en el partido para no repetirse ni hablar de más, y el ritmo de la
+ * charla (pedido de Eric, 2026-12-04): una sola cosa por jugada, descanso de 2 jugadas después de
+ * hablar, y las ganas de hablar crecen con el silencio. Así no hay ráfagas ni silencios largos.
+ */
 export class Locutor {
   private usadas = new Set<string>();
-  private hablo = false;
   private dichoPorGanar = false;
   private dichoPorPerder = false;
+  /** Jugadas seguidas sin que el rival diga nada (empieza "con ganas"). */
+  private silencio = DESCANSO;
+  /** Lo último que dijo (para no repetirlo seguido cuando ya usó todo). */
+  private ultima: string | null = null;
 
   constructor(
     private readonly azar: () => number,
-    /** Probabilidad de decir una frase en un momento (no aplica a sentarse ni al final). */
-    private readonly probFrase = 1 / 3,
-    /** Probabilidad de cantar con verso (1 de cada 3, lo pidió Eric el 2026-12-04). */
+    /** Probabilidad mínima de cantar con verso cuando no está descansando (1 de cada 3, pedido de Eric). */
     private readonly probVerso = 1 / 3,
   ) {}
+
+  /** Chance de decir algo ahora: 0 mientras descansa; después 20%, 40%, 60%... hasta 75%. */
+  ganasDeHablar(): number {
+    if (this.silencio < DESCANSO) return 0;
+    return Math.min(GANAS_MAXIMAS, GANAS_POR_JUGADA * (this.silencio - DESCANSO + 1));
+  }
+
+  /** Cierra una jugada: si el rival habló, empieza el descanso; si no, crecen las ganas. */
+  registrarJugada(hablo: boolean): void {
+    this.silencio = hablo ? 0 : this.silencio + 1;
+  }
 
   /** La frase del rival para estos momentos, o null si esta vez se calla. */
   frase(retrato: IdRetrato, momentos: readonly Momento[], quien: Jugador): Dicho | null {
@@ -152,19 +173,19 @@ export class Locutor {
       if (momento === 'porGanar' && this.dichoPorGanar) continue;
       if (momento === 'porPerder' && this.dichoPorPerder) continue;
       const siempre = momento === 'sentarse' || momento === 'ganaPartido' || momento === 'pierdePartido';
-      if (!siempre && (this.hablo || this.azar() >= this.probFrase)) continue;
-      const opciones = PERSONAJES[retrato].frases[momento]
-        .map((texto, i) => ({ texto, archivo: archivoFrase(momento, i) }))
-        .filter((o) => !this.usadas.has(o.archivo));
+      if (!siempre && this.azar() >= this.ganasDeHablar()) continue;
+      const todas = PERSONAJES[retrato].frases[momento].map((texto, i) => ({ texto, archivo: archivoFrase(momento, i) }));
+      let opciones = todas.filter((o) => !this.usadas.has(o.archivo));
+      // Si ya dijo todas las de este momento (partido largo), vuelve a usarlas, sin repetir la última.
+      if (opciones.length === 0) opciones = todas.filter((o) => o.archivo !== this.ultima);
       if (opciones.length === 0) continue;
       const elegida = opciones[Math.floor(this.azar() * opciones.length)]!;
       this.usadas.add(elegida.archivo);
+      this.ultima = elegida.archivo;
       if (momento === 'porGanar') this.dichoPorGanar = true;
       if (momento === 'porPerder') this.dichoPorPerder = true;
-      this.hablo = true;
       return { quien, ...elegida };
     }
-    this.hablo = false;
     return null;
   }
 
@@ -176,11 +197,14 @@ export class Locutor {
         : esTiraBrava(antes, j, accion)
           ? 'tiraBrava'
           : cantoConVerso(antes, accion);
-    if (!canto || this.azar() >= this.probVerso) return null;
-    const opciones = versosPara(canto, contextoVerso(antes, j, oyenteEsMujer, accion)).filter((v) => !this.usadas.has(`verso-${v.id}`));
+    if (!canto || this.silencio < DESCANSO || this.azar() >= Math.max(this.probVerso, this.ganasDeHablar())) return null;
+    const posibles = versosPara(canto, contextoVerso(antes, j, oyenteEsMujer, accion));
+    let opciones = posibles.filter((v) => !this.usadas.has(`verso-${v.id}`));
+    if (opciones.length === 0) opciones = posibles.filter((v) => `verso-${v.id}` !== this.ultima);
     if (opciones.length === 0) return null;
     const v = opciones[Math.floor(this.azar() * opciones.length)]!;
     this.usadas.add(`verso-${v.id}`);
+    this.ultima = `verso-${v.id}`;
     return { quien: j, archivo: v.archivo, texto: v.texto };
   }
 

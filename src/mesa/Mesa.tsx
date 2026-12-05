@@ -225,18 +225,28 @@ export function Mesa({
         : online
           ? null
           : locutor.current.versoDeLaIA(partido, j, accion, esMujer(retratoJugador), r.partido);
+    // El rival dice UNA sola cosa por jugada (verso, "¡por atrevido!" o una frase), con el ritmo del
+    // locutor: descansa después de hablar. Los cantos solos ("¡Truco!", "Quiero") salen siempre.
+    let rivalHablo = j === RIVAL && verso !== null;
     if (verso) dichos.push({ ...verso, globo: true });
     else {
       const canto = dichoDeAccion(partido, j, accion, etiquetaAccion(partido, accion));
       if (canto) dichos.push({ ...canto, globo: false });
     }
     // Le gana al número del otro: "...¡por atrevido!" (la mitad de las veces, para que no canse).
-    if (ganaDiciendo(partido, j, accion) && Math.random() < 0.5) {
+    const conGanas = j === YO || (!rivalHablo && locutor.current.ganasDeHablar() > 0); // el rival, si no descansa
+    if (ganaDiciendo(partido, j, accion) && conGanas && Math.random() < 0.5) {
       dichos.push({ quien: j, archivo: archivoCanto('porAtrevido'), texto: '¡Por atrevido!', globo: true });
+      if (j === RIVAL) rivalHablo = true;
     }
     const momentos = momentosDe(partido, r.partido, j, accion, RIVAL);
-    const frase = momentos.length > 0 ? locutor.current.frase(rival.retrato, momentos, RIVAL) : null;
-    if (frase) dichos.push({ ...frase, globo: true });
+    const finDelPartido = momentos.includes('ganaPartido') || momentos.includes('pierdePartido');
+    const frase = momentos.length > 0 && (!rivalHablo || finDelPartido) ? locutor.current.frase(rival.retrato, momentos, RIVAL) : null;
+    if (frase) {
+      dichos.push({ ...frase, globo: true });
+      rivalHablo = true;
+    }
+    if (!online) locutor.current.registrarJugada(rivalHablo);
     if (dichos.length > 0) hablar(dichos);
     setHistorial((h) => [fraseDeAccion(partido, j, accion), ...h].slice(0, 10));
     if (!['jugarCarta', 'repartir', 'mostrarCartas'].includes(accion.tipo)) {
