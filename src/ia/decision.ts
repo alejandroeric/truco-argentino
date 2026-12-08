@@ -698,6 +698,18 @@ export class JugadorIA {
   }
 
   /**
+   * Ya perdió la mano seguro (ninguna carta le alcanza): se va al mazo en vez de jugar, así no
+   * muestra sus cartas (que delatarían su envido) y cuesta lo mismo que perder jugando. Solo desde
+   * la segunda ronda: antes, con el envido abierto, irse al mazo le daría 2 al rival (REGLAS 7).
+   */
+  private irseSiPerdio(ctx: Contexto): Accion | null {
+    const { v, est } = ctx;
+    if (ctx.pTruco > 0.001 || est.res.length === 0 || !this.puede(v, { tipo: 'irseAlMazo' })) return null;
+    this.ultimaRazon = 'ya perdió la mano: se va al mazo sin mostrar sus cartas';
+    return { tipo: 'irseAlMazo' };
+  }
+
+  /**
    * Caso puntual: ganó la primera y tiene el 1 de espada. En segunda tira la más baja y guarda el
    * ancho: si pierde la segunda gana en tercera igual, y mientras tanto el rival puede subir la
    * apuesta. La mano ya está ganada, así que acá no hay errores a propósito (ningún nivel).
@@ -713,6 +725,8 @@ export class JugadorIA {
   /** Si hay una carta del rival en la mesa, la mata con la más baja que pueda; si no, la más alta. */
   private cartaDePrincipiante(ctx: Contexto): Accion {
     const { v, est } = ctx;
+    const mazo = this.irseSiPerdio(ctx);
+    if (mazo) return mazo;
     const guarda = this.guardarElAncho(ctx);
     if (guarda) return guarda;
     const ordenadas = [...v.misCartas].sort((a, b) => jerarquia(a) - jerarquia(b));
@@ -735,6 +749,8 @@ export class JugadorIA {
     const evaluadas = evaluarCartas(est, ctx.cre);
     const jugar = (carta: Carta): Accion => ({ tipo: 'jugarCarta', carta });
 
+    const mazo = this.irseSiPerdio(ctx);
+    if (mazo) return mazo;
     const guarda = this.guardarElAncho(ctx);
     if (guarda) return guarda;
     // En la ronda que define la mano no hay errores a propósito.

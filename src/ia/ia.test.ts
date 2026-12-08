@@ -745,3 +745,28 @@ describe('con la mano ganada en la ronda que define', () => {
     }
   });
 });
+
+describe('con la mano perdida', () => {
+  it('en tercera el rival tira una carta que no puede matar: no juega la suya (se va al mazo o miente), así no la muestra', () => {
+    const c = (numero: number, palo: Carta['palo']) => ({ numero, palo }) as Carta;
+    for (const dif of NIVELES) {
+      let mazos = 0;
+      for (let i = 0; i < 15; i++) {
+        // La IA es mano: gana primera (12 a 11), pierde segunda (5 a 6); en tercera el rival tira un 3
+        // y a la IA le queda un 4.
+        const p = escenario([c(11, 'espada'), c(6, 'espada'), c(3, 'espada')], [c(12, 'copa'), c(5, 'basto'), c(4, 'copa')], [
+          [IA, { tipo: 'jugarCarta', carta: c(12, 'copa') }],
+          [0, { tipo: 'jugarCarta', carta: c(11, 'espada') }],
+          [IA, { tipo: 'jugarCarta', carta: c(5, 'basto') }],
+          [0, { tipo: 'jugarCarta', carta: c(6, 'espada') }],
+          [0, { tipo: 'jugarCarta', carta: c(3, 'espada') }],
+        ], { repartidor: 0 });
+        const accion = new JugadorIA({ dificultad: dif, personalidad: PERS[i % PERS.length]! }, rngDesdeNumero(i + 1)).decidir(vistaDelJugador(p, IA));
+        expect(accion.tipo, `${dif}, caso ${i}`).not.toBe('jugarCarta');
+        if (accion.tipo === 'irseAlMazo') mazos++;
+      }
+      // El Dominguero, con la primera ganada, casi siempre miente con el truco: es su forma de jugar.
+      if (dif !== 'dominguero') expect(mazos, dif).toBeGreaterThan(0);
+    }
+  });
+});
