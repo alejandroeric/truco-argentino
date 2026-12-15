@@ -582,7 +582,9 @@ export function Mesa({
               key={id}
               data-carta={id}
               className={`carta-mia ${elegida === id ? 'elegida' : ''}`}
-              disabled={!accion}
+              // No jugable (por ejemplo, mientras respondés un envido): no se tira ni se arrastra, pero
+              // sigue el zoom. Con `disabled` el navegador no le pasaba el dedo ni el mouse.
+              aria-disabled={!accion}
               aria-pressed={elegida === id}
               aria-label={`${nombreCarta(c)}. Tocá dos veces o arrastrala al paño para jugarla`}
               // Arrastre (skill gestures): la carta va pegada al dedo y, si no se suelta sobre el

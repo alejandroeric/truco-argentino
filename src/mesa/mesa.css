@@ -295,7 +295,7 @@
   rotate: 4deg;
   translate: 0 6px;
 }
-.carta-mia:not(:disabled) .naipe {
+.carta-mia:not([aria-disabled='true']) .naipe {
   box-shadow:
     0 0 0 3px var(--amarillo),
     0 8px 16px rgb(0 0 0 / 0.6);
@@ -306,10 +306,10 @@
     0 0 0 6px var(--rojo),
     0 14px 24px rgb(0 0 0 / 0.7);
 }
-.carta-mia:disabled {
+.carta-mia[aria-disabled='true'] {
   cursor: default;
 }
-.carta-mia:disabled .naipe {
+.carta-mia[aria-disabled='true'] .naipe {
   filter: brightness(0.88);
 }
 
