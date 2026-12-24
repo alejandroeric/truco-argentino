@@ -23,6 +23,7 @@ export function Inicio({
   return (
     <main className="pantalla inicio">
       <img className="logo-principal" src={LOGOS.principal.src} srcSet={LOGOS.principal.srcset} sizes="(max-width: 480px) 90vw, 440px" alt="Truco Argentino" />
+      <p className="firma">By Eric Nofal</p>
       {aviso && <p className="aviso">{aviso}</p>}
 
       {hayJugadores ? (

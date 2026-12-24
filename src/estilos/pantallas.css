@@ -5,6 +5,13 @@
   margin: 8px auto 0;
   filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.6));
 }
+.firma {
+  margin: -10px 0 0;
+  text-align: center;
+  font-family: var(--fuente-cartel);
+  font-size: 1.15rem;
+  color: var(--amarillo);
+}
 .logo-interno {
   width: min(70%, 300px);
   margin: 0 auto;
